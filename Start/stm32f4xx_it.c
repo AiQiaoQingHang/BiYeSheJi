@@ -1,0 +1,214 @@
+/**
+ ******************************************************************************
+ * @file    Project/STM32F4xx_StdPeriph_Templates/stm32f4xx_it.c
+ * @author  MCD Application Team
+ * @version V1.8.0
+ * @date    04-November-2016
+ * @brief   Main Interrupt Service Routines.
+ *          This file provides template for all exceptions handler and
+ *          peripherals interrupt service routine.
+ ******************************************************************************
+ * @attention
+ *
+ * <h2><center>&copy; COPYRIGHT 2016 STMicroelectronics</center></h2>
+ *
+ * Licensed under MCD-ST Liberty SW License Agreement V2, (the "License");
+ * You may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at:
+ *
+ *        http://www.st.com/software_license_agreement_liberty_v2
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ ******************************************************************************
+ */
+
+/* Includes ------------------------------------------------------------------*/
+#include "stm32f4xx_it.h"
+#include "Periph_Init.h"
+#include "Task_USER.h"
+#include "NRF24L01_USER.h"
+#include "Sensor_USER.h"
+/** @addtogroup Template_Project
+ * @{
+ */
+
+/* Private typedef -----------------------------------------------------------*/
+/* Private define ------------------------------------------------------------*/
+/* Private macro -------------------------------------------------------------*/
+/* Private variables ---------------------------------------------------------*/
+/* Private function prototypes -----------------------------------------------*/
+/* Private functions ---------------------------------------------------------*/
+
+/******************************************************************************/
+/*            Cortex-M4 Processor Exceptions Handlers                         */
+/******************************************************************************/
+
+/**
+ * @brief  This function handles NMI exception.
+ * @param  None
+ * @retval None
+ */
+void NMI_Handler(void)
+{
+}
+
+/**
+ * @brief  This function handles Hard Fault exception.
+ * @param  None
+ * @retval None
+ */
+void HardFault_Handler(void)
+{
+  /* Go to infinite loop when Hard Fault exception occurs */
+  while (1)
+  {
+  }
+}
+
+/**
+ * @brief  This function handles Memory Manage exception.
+ * @param  None
+ * @retval None
+ */
+void MemManage_Handler(void)
+{
+  /* Go to infinite loop when Memory Manage exception occurs */
+  while (1)
+  {
+  }
+}
+
+/**
+ * @brief  This function handles Bus Fault exception.
+ * @param  None
+ * @retval None
+ */
+void BusFault_Handler(void)
+{
+  /* Go to infinite loop when Bus Fault exception occurs */
+  while (1)
+  {
+  }
+}
+
+/**
+ * @brief  This function handles Usage Fault exception.
+ * @param  None
+ * @retval None
+ */
+void UsageFault_Handler(void)
+{
+  /* Go to infinite loop when Usage Fault exception occurs */
+  while (1)
+  {
+  }
+}
+
+/**
+ * @brief  This function handles SVCall exception.
+ * @param  None
+ * @retval None
+ */
+// void SVC_Handler(void)
+//{
+// }
+
+/**
+ * @brief  This function handles Debug Monitor exception.
+ * @param  None
+ * @retval None
+ */
+void DebugMon_Handler(void)
+{
+}
+
+/**
+ * @brief  This function handles PendSVC exception.
+ * @param  None
+ * @retval None
+ */
+// void PendSV_Handler(void)
+//{
+// }
+
+/**
+ * @brief  This function handles SysTick Handler.
+ * @param  None
+ * @retval None
+ */
+// void SysTick_Handler(void)
+//{
+//   TimingDelay_Decrement();
+// }
+
+/******************************************************************************/
+/*                 STM32F4xx Peripherals Interrupt Handlers                   */
+/*  Add here the Interrupt Handler for the used peripheral(s) (PPP), for the  */
+/*  available peripheral interrupt handler's name please refer to the startup */
+/*  file (startup_stm32f4xx.s).                                               */
+/******************************************************************************/
+
+/**
+ * @brief  This function handles PPP interrupt request.
+ * @param  None
+ * @retval None
+ */
+/*void PPP_IRQHandler(void)
+{
+}*/
+
+/**
+ * @}
+ */
+
+/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
+
+/***************** ICM DMA传输完成中断 *****************/
+void DMA1_Stream0_IRQHandler(void)
+{
+  if (DMA_GetITStatus(ICM_DMA, DMA_IT_TCIF0) != RESET)
+  {
+    /* IIC重新配置 */
+    I2C_GenerateSTOP(ICM_USE_IIC, ENABLE);
+    I2C_AcknowledgeConfig(ICM_USE_IIC, ENABLE);
+    /* DMA重新配置 */
+    DMA_ClearITPendingBit(ICM_DMA, DMA_IT_TCIF0);
+    DMA_Cmd(ICM_DMA, DISABLE);
+    DMA_SetCurrDataCounter(ICM_DMA, ICM_DATA_SIZE);
+    /* FreeRTOS信号量 */
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xSemaphoreGiveFromISR(ICM_DMA_FREE_BH, &xHigherPriorityTaskWoken); // 给予信号量
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换
+  }
+}
+
+/***************** NRF接收数据中断 *****************/
+void EXTI4_IRQHandler(void)
+{
+  if(EXTI_GetITStatus(EXTI_Line4) != RESET)
+  {
+    EXTI_ClearITPendingBit(EXTI_Line4);
+    /* FreeRTOS任务通知 */
+    BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
+    vTaskNotifyGiveFromISR(NRF_RECE_TH,&pxHigherPriorityTaskWoken);  // 通知任务
+    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换
+  }
+}
+
+/***************** PID与解算欧拉角定时器中断 *****************/
+void TIM7_IRQHandler(void)
+{
+  if(TIM_GetITStatus(PID_Eular_USE_TIM,TIM_IT_Update) != RESET)
+  {
+    TIM_ClearITPendingBit(PID_Eular_USE_TIM,TIM_IT_Update);
+    /* FreeRTOS任务通知 */
+    BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
+    vTaskNotifyGiveFromISR(CONTROL_TH,&pxHigherPriorityTaskWoken);  // 通知任务
+    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换    
+  }
+}

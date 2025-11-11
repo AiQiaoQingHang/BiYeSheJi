@@ -1,0 +1,19 @@
+#ifndef PERIPH_INIT_H
+#define PERIPH_INIT_H
+#include "stm32f4xx.h"
+#include "FreeRTOS.h"
+
+#define Delay_func_USE_TIM TIM6
+#define ICM_DMA DMA1_Stream0
+#define ICM_USE_IIC I2C1
+#define NRF_USE_SPI SPI1
+#define PID_Eular_USE_TIM TIM7
+#define PWM_USE_TIM TIM2
+#define PWM_MAX_COUNT 1000
+
+#define NRF_EXTI_IRQ_PRIORITY (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY + 2)
+#define PID_EULAR_TIM7_IRQ_PRIORITY (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY + 1)
+#define ICM_DMA_IRQ_PRIORITY (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY + 2)
+
+void MCU_Hardware_Init(void);
+#endif

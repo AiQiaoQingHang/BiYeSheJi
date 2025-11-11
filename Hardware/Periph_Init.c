@@ -1,0 +1,282 @@
+#include "Periph_Init.h"
+#include "stm32f4xx.h"
+#include "Sensor_USER.h"
+
+static void All_Clock_Init(void);
+static void ICM_Hardware_Init(void);
+static void ICM_DMA_Init(void);
+static void NRF_Hardware_Init(void);
+static void PWM_Hardware_Init(void);
+static void PID_Eular_Hardware_Init(void);
+static void Delay_Func_Hardware_Init(void);
+
+/**
+ * @brief MCU外设初始化
+ * 
+ */
+void MCU_Hardware_Init(void)
+{
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4); // FreeRTOS不需要响应优先级
+    All_Clock_Init();
+    ICM_DMA_Init();
+    ICM_Hardware_Init();
+    NRF_Hardware_Init();
+    PWM_Hardware_Init();
+    PID_Eular_Hardware_Init();
+    Delay_Func_Hardware_Init();
+}
+
+/**
+ * @brief 开启所有所需时钟
+ * 
+ */
+static void All_Clock_Init(void)
+{
+    /* GPIO时钟 */
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOB, ENABLE); // 六轴GPIO,NRF GPIO
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOE, ENABLE); // NRF GPIO,
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA, ENABLE); // PWM
+    /* 外设时钟 */
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE);   // 陀螺仪IIC
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM6, ENABLE);   // 延迟函数定时器
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM7, ENABLE);   // PID,解算欧拉角定时器
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA1, ENABLE);   // DMA1
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, ENABLE);   // NRF
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE); // NRF
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);   // PWM
+}
+
+/**
+ * @brief 六轴外设初始化
+ * 
+ */
+static void ICM_Hardware_Init(void)
+{
+    // PB6-SCL  PB7-SDA
+    GPIO_InitTypeDef Gyroscope_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_AF,
+        .GPIO_OType = GPIO_OType_OD,
+        .GPIO_Pin = GPIO_Pin_6 | GPIO_Pin_7,
+        .GPIO_PuPd = GPIO_PuPd_UP,
+        .GPIO_Speed = GPIO_Speed_100MHz,
+    };
+    GPIO_Init(GPIOB, &Gyroscope_GPIO_Initstruct);
+    GPIO_PinAFConfig(GPIOB, GPIO_PinSource6, GPIO_AF_I2C1);
+    GPIO_PinAFConfig(GPIOB, GPIO_PinSource7, GPIO_AF_I2C1);
+
+    I2C_InitTypeDef ICM_IIC_Initstruct = {
+        .I2C_Ack = I2C_Ack_Enable,
+        .I2C_AcknowledgedAddress = I2C_AcknowledgedAddress_7bit,
+        .I2C_ClockSpeed = (100 * 1000),
+        .I2C_DutyCycle = I2C_DutyCycle_2,
+        .I2C_Mode = I2C_Mode_I2C,
+        .I2C_OwnAddress1 = 0x00,
+    };
+    I2C_DeInit(ICM_USE_IIC); // 先复位
+    I2C_Init(ICM_USE_IIC, &ICM_IIC_Initstruct);
+    I2C_AcknowledgeConfig(ICM_USE_IIC, ENABLE);
+    I2C_DMACmd(ICM_USE_IIC, ENABLE);
+    I2C_Cmd(ICM_USE_IIC, ENABLE);
+    while (I2C_GetFlagStatus(ICM_USE_IIC, I2C_FLAG_BUSY))
+    {
+    };
+}
+
+/**
+ * @brief NRF外设初始化
+ * 
+ */
+static void NRF_Hardware_Init(void)
+{
+    // PE2-CE  PE3-CS  PE4-IRQ  PB3-SCK  PB4-MISO  PB5-MOSI
+    // PE2-CE  PE3-CS
+    GPIO_InitTypeDef NRF_CE_CS_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_OUT,
+        .GPIO_OType = GPIO_OType_PP,
+        .GPIO_Pin = GPIO_Pin_2 | GPIO_Pin_3,
+        .GPIO_PuPd = GPIO_PuPd_NOPULL,
+        .GPIO_Speed = GPIO_Speed_50MHz,
+    };
+    GPIO_Init(GPIOE, &NRF_CE_CS_GPIO_Initstruct);
+    GPIO_WriteBit(GPIOE, GPIO_Pin_2, Bit_RESET); // CE高电平有效，默认低电平
+    GPIO_WriteBit(GPIOE, GPIO_Pin_3, Bit_SET);   // CS低电平有效，默认高电平
+    // PE4-IRQ
+    GPIO_InitTypeDef NRF_IRQ_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_IN,
+        .GPIO_Pin = GPIO_Pin_4,
+        .GPIO_Speed = GPIO_Speed_50MHz,
+        .GPIO_PuPd = GPIO_PuPd_UP, // NRF中断低电平有效
+    };
+    GPIO_Init(GPIOE, &NRF_IRQ_GPIO_Initstruct);
+    SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOE, EXTI_PinSource4);
+    EXTI_InitTypeDef NRF_IRQ_EXTI_Initstruct = {
+        .EXTI_Line = EXTI_Line4,
+        .EXTI_LineCmd = ENABLE,
+        .EXTI_Mode = EXTI_Mode_Interrupt,
+        .EXTI_Trigger = EXTI_Trigger_Falling,
+    };
+    EXTI_Init(&NRF_IRQ_EXTI_Initstruct);
+    NVIC_InitTypeDef NRF_IRQ_NVIC_Initstruct = {
+        .NVIC_IRQChannel = EXTI4_IRQn,
+        .NVIC_IRQChannelCmd = ENABLE,
+        .NVIC_IRQChannelPreemptionPriority = NRF_EXTI_IRQ_PRIORITY,
+        .NVIC_IRQChannelSubPriority = 0,
+    };
+    NVIC_Init(&NRF_IRQ_NVIC_Initstruct);
+    // PB3-SCK  PB5-MOSI
+    GPIO_InitTypeDef NRF_SCK_MISO_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_AF,
+        .GPIO_OType = GPIO_OType_PP,
+        .GPIO_Pin = GPIO_Pin_3 | GPIO_Pin_5,
+        .GPIO_PuPd = GPIO_PuPd_NOPULL,
+        .GPIO_Speed = GPIO_Speed_50MHz,
+    };
+    GPIO_Init(GPIOB, &NRF_SCK_MISO_GPIO_Initstruct);
+    GPIO_PinAFConfig(GPIOB, GPIO_PinSource3, GPIO_AF_SPI1);
+    GPIO_PinAFConfig(GPIOB, GPIO_PinSource5, GPIO_AF_SPI1);
+    // PB4-MISO
+    GPIO_InitTypeDef NRF_MISO_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_AF,
+        .GPIO_Pin = GPIO_Pin_4,
+        .GPIO_PuPd = GPIO_PuPd_NOPULL,
+        .GPIO_Speed = GPIO_Speed_50MHz,
+    };
+    GPIO_Init(GPIOB, &NRF_MISO_GPIO_Initstruct);
+    GPIO_PinAFConfig(GPIOB, GPIO_PinSource4, GPIO_AF_SPI1);
+
+    SPI_InitTypeDef NRF_SPI_Initstruct = {
+        .SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_16,
+        .SPI_CPHA = SPI_CPHA_1Edge,
+        .SPI_CPOL = SPI_CPOL_Low,
+        .SPI_DataSize = SPI_DataSize_8b,
+        .SPI_Direction = SPI_Direction_2Lines_FullDuplex,
+        .SPI_FirstBit = SPI_FirstBit_MSB,
+        .SPI_Mode = SPI_Mode_Master,
+        .SPI_NSS = SPI_NSS_Soft,
+    };
+    SPI_Init(NRF_USE_SPI, &NRF_SPI_Initstruct);
+    SPI_Cmd(NRF_USE_SPI, ENABLE);
+}
+
+/**
+ * @brief 六轴DMA初始化
+ * 
+ */
+static void ICM_DMA_Init()
+{
+    /* DMA1_Channel_1  Stream0*/
+    DMA_InitTypeDef ICM_DMA_Initstruct =
+        {
+            .DMA_BufferSize = 14,
+            .DMA_Channel = DMA_Channel_1,
+            .DMA_DIR = DMA_DIR_PeripheralToMemory,
+            .DMA_Mode = DMA_Mode_Normal,
+
+            .DMA_FIFOMode = DMA_FIFOMode_Disable,
+            .DMA_FIFOThreshold = DMA_FIFOThreshold_HalfFull,
+
+            .DMA_Memory0BaseAddr = (uint32_t)&ICM_DRV.ICM_Value.icm_Data_Buf,
+            .DMA_MemoryDataSize = DMA_MemoryDataSize_Byte,
+            .DMA_MemoryInc = DMA_MemoryInc_Enable,
+
+            .DMA_PeripheralBaseAddr = (uint32_t)&I2C1->DR,
+            .DMA_PeripheralDataSize = DMA_PeripheralDataSize_Byte,
+            .DMA_PeripheralInc = DMA_PeripheralInc_Disable,
+
+            .DMA_Priority = DMA_Priority_VeryHigh,
+            .DMA_MemoryBurst = DMA_MemoryBurst_Single,
+            .DMA_PeripheralBurst = DMA_PeripheralBurst_Single,
+        };
+    DMA_Init(ICM_DMA, &ICM_DMA_Initstruct);
+    DMA_ITConfig(ICM_DMA, DMA_IT_TC, ENABLE);
+    DMA_Cmd(ICM_DMA, DISABLE);
+    NVIC_InitTypeDef ICM_DMA_NVIC_Initstruct = {
+        .NVIC_IRQChannel = DMA1_Stream0_IRQn,
+        .NVIC_IRQChannelCmd = ENABLE,
+        .NVIC_IRQChannelPreemptionPriority = ICM_DMA_IRQ_PRIORITY, // 抢占优先级 7
+        .NVIC_IRQChannelSubPriority = 0,
+    };
+    NVIC_Init(&ICM_DMA_NVIC_Initstruct);
+}
+
+/**
+ * @brief PWM波外设初始化
+ * 
+ */
+static void PWM_Hardware_Init(void)
+{
+    // PA0-TIM2CH1  PA1-TIM2CH2  PA2-TIM2CH3  PA3-TIM2CH4
+    GPIO_InitTypeDef TIM2_CH_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_AF,
+        .GPIO_OType = GPIO_OType_PP,
+        .GPIO_Pin = GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_2 | GPIO_Pin_3,
+        .GPIO_PuPd = GPIO_PuPd_NOPULL,
+        .GPIO_Speed = GPIO_Speed_100MHz,
+    };
+    GPIO_Init(GPIOA, &TIM2_CH_GPIO_Initstruct);
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource0, GPIO_AF_TIM2);
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource1, GPIO_AF_TIM2);
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource2, GPIO_AF_TIM2);
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource3, GPIO_AF_TIM2);
+
+    TIM_TimeBaseInitTypeDef PWM_TIMBase_Initstruct = {
+        .TIM_CounterMode = TIM_CounterMode_Up,
+        .TIM_Prescaler = (42 - 1),   // (42 / 42 ) = 1Mhz,1us计数一次，PWM频率
+        .TIM_Period = PWM_MAX_COUNT, // 1ms  // PWM分辨率，占空比
+        .TIM_RepetitionCounter = 0,
+    };
+    TIM_TimeBaseInit(PWM_USE_TIM, &PWM_TIMBase_Initstruct);
+    TIM_OCInitTypeDef PWM_TIMOC_Initstruct = {
+        .TIM_OCIdleState = TIM_OCIdleState_Reset,
+        .TIM_OCMode = TIM_OCMode_PWM1,
+        .TIM_OCPolarity = TIM_OCPolarity_High,
+        .TIM_OutputState = TIM_OutputState_Enable,
+        .TIM_Pulse = 0, // CCR = 0;
+    };
+    TIM_OC1PreloadConfig(PWM_USE_TIM, TIM_OCPreload_Enable);
+    TIM_OC2PreloadConfig(PWM_USE_TIM, TIM_OCPreload_Enable);
+    TIM_OC3PreloadConfig(PWM_USE_TIM, TIM_OCPreload_Enable);
+    TIM_OC4PreloadConfig(PWM_USE_TIM, TIM_OCPreload_Enable);
+    TIM_OC1Init(PWM_USE_TIM, &PWM_TIMOC_Initstruct);
+    TIM_OC2Init(PWM_USE_TIM, &PWM_TIMOC_Initstruct);
+    TIM_OC3Init(PWM_USE_TIM, &PWM_TIMOC_Initstruct);
+    TIM_OC4Init(PWM_USE_TIM, &PWM_TIMOC_Initstruct);
+    TIM_Cmd(PWM_USE_TIM, ENABLE);
+}
+
+/**
+ * @brief PID计算与欧拉角解算外设初始化
+ * 
+ */
+static void PID_Eular_Hardware_Init(void)
+{
+    TIM_TimeBaseInitTypeDef PID_Eular_TIM_Initstruct = {
+        .TIM_CounterMode = TIM_CounterMode_Up,
+        .TIM_RepetitionCounter = 0,
+        .TIM_Prescaler = (42 - 1), // 42 / 42 = 1Mhz
+        .TIM_Period = (5000 - 1),  // 5ms
+    };
+    TIM_TimeBaseInit(PID_Eular_USE_TIM, &PID_Eular_TIM_Initstruct);
+    TIM_ClearITPendingBit(PID_Eular_USE_TIM, TIM_IT_Update);
+    TIM_ITConfig(PID_Eular_USE_TIM, TIM_IT_Update, ENABLE);
+    TIM_Cmd(PID_Eular_USE_TIM, DISABLE);
+    NVIC_InitTypeDef PID_Eular_NVIC_Initstruct = {
+        .NVIC_IRQChannel = TIM7_IRQn,
+        .NVIC_IRQChannelCmd = ENABLE,
+        .NVIC_IRQChannelPreemptionPriority = PID_EULAR_TIM7_IRQ_PRIORITY, // 最高优先级，FreeRTOS使用ISR
+        .NVIC_IRQChannelSubPriority = 0,
+    };
+    NVIC_Init(&PID_Eular_NVIC_Initstruct);
+}
+
+static void Delay_Func_Hardware_Init(void)
+{
+    TIM_TimeBaseInitTypeDef Delay_func_TIM_Initstruct = {
+        .TIM_CounterMode = TIM_CounterMode_Up,
+        .TIM_RepetitionCounter = 0,
+        .TIM_Prescaler = (42 - 1), // 42 / 42 = 1Mhz
+        .TIM_Period = 0xFFFF,
+    };
+    TIM_TimeBaseInit(Delay_func_USE_TIM, &Delay_func_TIM_Initstruct);
+    TIM_Cmd(Delay_func_USE_TIM, DISABLE);
+}

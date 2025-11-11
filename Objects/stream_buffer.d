@@ -1,0 +1,14 @@
+.\objects\stream_buffer.o: FreeRTOS\src\stream_buffer.c
+.\objects\stream_buffer.o: D:\keil5\ARM\ARMCOMPLIER506\Bin\..\include\string.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\FreeRTOS.h
+.\objects\stream_buffer.o: D:\keil5\ARM\ARMCOMPLIER506\Bin\..\include\stddef.h
+.\objects\stream_buffer.o: D:\keil5\ARM\ARMCOMPLIER506\Bin\..\include\stdint.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\FreeRTOSConfig.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\projdefs.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\portable.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\deprecated_definitions.h
+.\objects\stream_buffer.o: .\FreeRTOS\port\portmacro.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\mpu_wrappers.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\task.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\list.h
+.\objects\stream_buffer.o: .\FreeRTOS\inc\stream_buffer.h
