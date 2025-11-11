@@ -34,10 +34,10 @@ QueueHandle_t ICM_DMA_Free_BH = NULL; // ICM42688的【DMA空闲】二值信号�
 /* Sensor_Collection_FreeRTOSTask */
 static void Sensor_Collection_FreeRTOSTask(void *arg);
 TaskHandle_t Sensor_Collection_TH = NULL; // 传感器数据采集任务句柄
-QueueHandle_t Sensor_Data_QH = NULL;      // 传感器数据队列
 /* Sensor_Data_Proc_FreeRTOSTask */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg);
-TaskHandle_t Sensor_Data_Proc_TH = NULL; // 传感器数据处理任务句柄
+TaskHandle_t Sensor_Data_Proc_TH = NULL;          // 传感器数据处理任务句柄
+static USER_Eular_Data_t Sensor_Eular_Data = {0}; // 传感器欧拉角数据
 /* NRF_Rece_FreeRTOSTask */
 static void NRF_Rece_FreeRTOSTask(void *arg);
 static uint8_t Ack_Payload_Buf[ACK_PAYLOAD_DATA_SIZE] = {0}; // Ack附带载荷缓存区   【float 4字节Pitch】【float 4字节Roll】 || 【电池电压】
@@ -59,10 +59,10 @@ static void Control_FreeRTOSTask(void *arg)
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);                                                                          // 等待任务通知，定时器中断里通知任务
         QUEUE_REC_CHECK(xQueuePeek(REMOTE_CTRL_DATA_QH, &Remote_Ctrl_Buf, pdMS_TO_TICKS(0)), QUEUE_REC_ERR_PROC_DEFAULT); // 获取远程控制数据包
         /* PID计算 */
-        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Pitch,
-                                                                      (float)USER_P_ANGLE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Pitch, (float)Remote_Ctrl_Buf.Pitch));
-        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Roll,
-                                                                      (float)USER_R_ANGLE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Roll, (float)Remote_Ctrl_Buf.Roll));
+        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Sensor_Eular_Data.Pitch,
+                                                                      USER_P_ANGLE_PID_Compute(Sensor_Eular_Data.Pitch, (float)Remote_Ctrl_Buf.Pitch));
+        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Sensor_Eular_Data.Roll,
+                                                                      USER_R_ANGLE_PID_Compute(Sensor_Eular_Data.Roll, (float)Remote_Ctrl_Buf.Roll));
         /* 油门混合 */
         float RemoteThr = (float)((Remote_Ctrl_Buf.Really_Thr_H << 8) | (Remote_Ctrl_Buf.Really_Thr_L)); // 油门获取
         USER_Motor_Control(MOTOR_LF, (uint16_t)(RemoteThr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
@@ -115,14 +115,26 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
         taskENTER_CRITICAL();                    // 进入任务级临界拷贝本地快照
         memcpy(&Sensor_Drv_Buf, &SENSOR_DRV, sizeof(Sensor_Drive_t));
         taskEXIT_CRITICAL();
-         BYTESWAP_ARRAY_16BIT(&Sensor_Drv_Buf.ICM.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
-         USER_ICM_ACCEL_GYRO_Fil(&Sensor_Drv_Buf.ICM);                                              // 数据滤波
-         USER_ICM_Slove_Eular(&Sensor_Drv_Buf.ICM);                                                 // 解算欧拉角
-        /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
+
+        BYTESWAP_ARRAY_16BIT(&Sensor_Drv_Buf.ICM.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
+        USER_ICM_ACCEL_GYRO_Fil(&Sensor_Drv_Buf.ICM);                                    // 数据滤波
+        USER_ICM_Slove_Eular(&Sensor_Drv_Buf.ICM);                                       // 解算欧拉角
+
+        /* 拆分临界区，若有高优先级则先执行高优先级 */
         taskENTER_CRITICAL();
         memcpy(&SENSOR_DRV.ICM.ICM_Value, &Sensor_Drv_Buf.ICM.ICM_Value, sizeof(ICM42688_Value_t)); // 需要保持数据连续性，维护内部上一次的值和欧拉角
+        taskEXIT_CRITICAL();
+
+        taskENTER_CRITICAL();
+        /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &Sensor_Drv_Buf.ICM.ICM_Value.Pitch, sizeof(Sensor_Drv_Buf.ICM.ICM_Value.Pitch));
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &Sensor_Drv_Buf.ICM.ICM_Value.Roll, sizeof(Sensor_Drv_Buf.ICM.ICM_Value.Roll));
+        taskEXIT_CRITICAL();
+
+        taskENTER_CRITICAL();
+        Sensor_Eular_Data.Pitch = Sensor_Drv_Buf.ICM.ICM_Value.Pitch;
+        Sensor_Eular_Data.Roll = Sensor_Drv_Buf.ICM.ICM_Value.Roll;
+        Sensor_Eular_Data.Yaw = Sensor_Drv_Buf.ICM.ICM_Value.Yaw;
         taskEXIT_CRITICAL();
     }
 }

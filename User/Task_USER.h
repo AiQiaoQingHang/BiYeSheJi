@@ -6,6 +6,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
+// 传感器欧拉角数据
+typedef struct {
+    float Pitch,Roll,Yaw;
+}USER_Eular_Data_t;
 
 /***************** 待添加功能 *****************/
 #define __magnetometer_data_get (void)0 // 磁力计数据获取
