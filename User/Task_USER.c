@@ -29,9 +29,8 @@
 
 /* Control_FreeRTOSTask */
 static void Control_FreeRTOSTask(void *arg);
-TaskHandle_t Control_TH = NULL;             // 控制任务句柄
-QueueHandle_t ICM_DMA_Free_BH = NULL;       // ICM42688的【DMA空闲】二值信号量
-QueueHandle_t ICM_Eular_Sloveing_MH = NULL; // ICM42688【欧拉角正在解算】互斥信号量
+TaskHandle_t Control_TH = NULL;       // 控制任务句柄
+QueueHandle_t ICM_DMA_Free_BH = NULL; // ICM42688的【DMA空闲】二值信号量
 /* Sensor_Collection_FreeRTOSTask */
 static void Sensor_Collection_FreeRTOSTask(void *arg);
 TaskHandle_t Sensor_Collection_TH = NULL; // 传感器数据采集任务句柄
@@ -58,26 +57,18 @@ static void Control_FreeRTOSTask(void *arg)
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);                                                                          // 等待任务通知，定时器中断里通知任务
-        SEMA_TAKE_CHECK(xSemaphoreTake(ICM_EULAR_SLOVEING_MH, pdMS_TO_TICKS(10)), SEMA_TAKE_ERR_PROC_DEFAULT);            // 获取互斥量
-        USER_ICM_Slove_Eular(&ICM_DRV);                                                                                   // 解算欧拉角
-        SEMA_GIVE_CHECK(xSemaphoreGive(ICM_EULAR_SLOVEING_MH), SEMA_GIVE_ERR_PROC_DEFAULT);                               // 返还互斥量
         QUEUE_REC_CHECK(xQueuePeek(REMOTE_CTRL_DATA_QH, &Remote_Ctrl_Buf, pdMS_TO_TICKS(0)), QUEUE_REC_ERR_PROC_DEFAULT); // 获取远程控制数据包
         /* PID计算 */
-        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute((float)ICM_DRV.ICM_Value.Pitch,
-                                                                      (float)USER_P_ANGLE_PID_Compute((float)ICM_DRV.ICM_Value.Pitch, (float)Remote_Ctrl_Buf.Pitch));
-        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute((float)ICM_DRV.ICM_Value.Roll,
-                                                                      (float)USER_R_ANGLE_PID_Compute((float)ICM_DRV.ICM_Value.Roll, (float)Remote_Ctrl_Buf.Roll));
+        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Pitch,
+                                                                      (float)USER_P_ANGLE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Pitch, (float)Remote_Ctrl_Buf.Pitch));
+        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Roll,
+                                                                      (float)USER_R_ANGLE_PID_Compute((float)SENSOR_DRV.ICM.ICM_Value.Roll, (float)Remote_Ctrl_Buf.Roll));
         /* 油门混合 */
         float RemoteThr = (float)((Remote_Ctrl_Buf.Really_Thr_H << 8) | (Remote_Ctrl_Buf.Really_Thr_L)); // 油门获取
         USER_Motor_Control(MOTOR_LF, (uint16_t)(RemoteThr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
         USER_Motor_Control(MOTOR_RF, (uint16_t)(RemoteThr + P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
         USER_Motor_Control(MOTOR_LB, (uint16_t)(RemoteThr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
         USER_Motor_Control(MOTOR_RB, (uint16_t)(RemoteThr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
-        /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
-        // 任务是最高优先级不用考虑竞争
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &ICM_DRV.ICM_Value.Pitch, sizeof(ICM_DRV.ICM_Value.Pitch));
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &ICM_DRV.ICM_Value.Roll, sizeof(ICM_DRV.ICM_Value.Roll));
-        SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_GIVE_ERR_PROC_DEFAULT); // 给予信号量作为下次DMA空闲判断
     }
 }
 
@@ -93,7 +84,7 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
     {
         xLastWakeTime = xTaskGetTickCount();
         SEMA_TAKE_CHECK(xSemaphoreTake(ICM_DMA_FREE_BH, portMAX_DELAY), SEMA_TAKE_ERR_PROC_DEFAULT); // 等待ICM_DMA空闲
-        USER_ICM_DMA_UPDATA(&ICM_DRV);                                                               // 中断里给予信号量
+        USER_ICM_DMA_UPDATA(&SENSOR_DRV.ICM);                                                        // 中断里给予信号量
         if (xSemaphoreTake(ICM_DMA_FREE_BH, pdTICKS_TO_MS(3)) != pdTRUE)                             // 等待DMA搬运结束
         {
             // ICM_DMA超时
@@ -103,9 +94,10 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
             DMA_SetCurrDataCounter(ICM_DMA, ICM_DATA_SIZE);
             __icm_dma_timeout_err_proc;
         }
+        SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
         __magnetometer_data_get;
-    xTaskNotify(Sensor_Data_Proc_TH,&pxHigherPriorityTaskWoken);  // 通知任务
-    vTaskDelayUntil( &xLastWakeTime, 2 );   // 2ms执行一次
+        xTaskNotifyGive(SENSOR_DATA_PROC_TH); // 通知任务
+        vTaskDelayUntil(&xLastWakeTime, 2);   // 2ms执行一次
     }
 }
 
@@ -116,9 +108,25 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
  */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
 {
-    BYTESWAP_ARRAY_16BIT(ICM_DRV.ICM_Value.icm_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
-    USER_ICM_ACCEL_GYRO_Fil(&ICM_DRV);                                             // 数据滤波
+    Sensor_Drive_t Sensor_Drv_Buf = {0}; // 传感器数据本地快照
+    while (1)
+    {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待传感器采集任务通知
+        taskENTER_CRITICAL();                    // 进入任务级临界拷贝本地快照
+        memcpy(&Sensor_Drv_Buf, &SENSOR_DRV, sizeof(Sensor_Drive_t));
+        taskEXIT_CRITICAL();
+         BYTESWAP_ARRAY_16BIT(&Sensor_Drv_Buf.ICM.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
+         USER_ICM_ACCEL_GYRO_Fil(&Sensor_Drv_Buf.ICM);                                              // 数据滤波
+         USER_ICM_Slove_Eular(&Sensor_Drv_Buf.ICM);                                                 // 解算欧拉角
+        /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
+        taskENTER_CRITICAL();
+        memcpy(&SENSOR_DRV.ICM.ICM_Value, &Sensor_Drv_Buf.ICM.ICM_Value, sizeof(ICM42688_Value_t)); // 需要保持数据连续性，维护内部上一次的值和欧拉角
+        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &Sensor_Drv_Buf.ICM.ICM_Value.Pitch, sizeof(Sensor_Drv_Buf.ICM.ICM_Value.Pitch));
+        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &Sensor_Drv_Buf.ICM.ICM_Value.Roll, sizeof(Sensor_Drv_Buf.ICM.ICM_Value.Roll));
+        taskEXIT_CRITICAL();
+    }
 }
+
 /**
  * @brief NRF的FreeRTOS任务
  *
@@ -156,9 +164,7 @@ void USER_FreeRTOS_Init(void)
 {
     /* 控制任务 */
     ICM_DMA_Free_BH = xSemaphoreCreateBinary();
-    ICM_Eular_Sloveing_MH = xSemaphoreCreateMutex();
     SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_GIVE_ERR_PROC_DEFAULT);
-    SEMA_GIVE_CHECK(xSemaphoreGive(ICM_EULAR_SLOVEING_MH), SEMA_GIVE_ERR_PROC_DEFAULT);
     xTaskCreate(Control_FreeRTOSTask,
                 "ICM_Task",
                 1024,

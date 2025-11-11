@@ -32,17 +32,16 @@ static ICM42688_Driver_t ICM_Drv = {
     .Dev_Addr = ICM_Addr,
 }; // 二级传感器
 
-Sensor_Drive_t Sensor_Drv = {
-    .ICM = ICM_Drv,
-}; // 顶层传感器
+Sensor_Drive_t Sensor_Drv = {0};// 顶层传感器
 
 /**
- * @brief 初始化ICM
+ * @brief 初始化传感器
  *
  */
-void USER_ICM_Init(void)
+void USER_Sensor_Init(void)
 {
-    icm42688_Default_Init(&ICM_Drv);
+    SENSOR_DRV.ICM = ICM_Drv;
+    icm42688_Default_Init(&SENSOR_DRV.ICM);
 }
 
 // /**

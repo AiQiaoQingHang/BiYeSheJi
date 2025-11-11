@@ -16,9 +16,9 @@ typedef struct {
 #define ICM_DATA_SIZE 14    // 读取数据长度，用于DMA
 
 extern Sensor_Drive_t Sensor_Drv;
-#define SNESOR_DRV Sensor_Drv
+#define SENSOR_DRV Sensor_Drv
 
-void USER_ICM_Init(void);         // 初始化ICM42688
+void USER_Sensor_Init(void);         // 初始化传感器
 
 
 

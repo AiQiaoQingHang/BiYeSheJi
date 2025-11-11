@@ -15,7 +15,7 @@ int main()
 {
     /* 硬件初始化 */
     MCU_Hardware_Init();
-    USER_ICM_Init();
+    USER_Sensor_Init();
     USER_NRF_Init();
     USER_FreeRTOS_Init();
     TIM_Cmd(PID_Eular_USE_TIM, ENABLE);

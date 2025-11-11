@@ -57,9 +57,8 @@
             Err_Actioon;                      \
         }                                     \
     } while (0)
-
 /***************** 控制任务 *****************/
-#define CONTROL_TASK_PRIORITY (configMAX_PRIORITIES)
+#define CONTROL_TASK_PRIORITY (configMAX_PRIORITIES - 1)
 
 extern TaskHandle_t Control_TH; // ICM传感器任务句柄
 #define CONTROL_TH Control_TH
@@ -67,10 +66,10 @@ extern TaskHandle_t Control_TH; // ICM传感器任务句柄
 extern QueueHandle_t ICM_DMA_Free_BH; // ICM传感器【DMA空闲】二值信号量句柄
 #define ICM_DMA_FREE_BH ICM_DMA_Free_BH
 
-extern QueueHandle_t ICM_Eular_Sloveing_MH; // ICM42688【欧拉角正在解算】互斥信号量
-#define ICM_EULAR_SLOVEING_MH ICM_Eular_Sloveing_MH
+//extern QueueHandle_t ICM_Eular_Sloveing_MH; // ICM42688【欧拉角正在解算】互斥信号量
+//#define ICM_EULAR_SLOVEING_MH ICM_Eular_Sloveing_MH
 /***************** NRF任务 *****************/
-#define NRF_TASK_PRIORITY (configMAX_PRIORITIES - 1)
+#define NRF_TASK_PRIORITY (configMAX_PRIORITIES - 2)
 
 extern TaskHandle_t NRF_Rece_TH; // NRF任务句柄
 #define NRF_RECE_TH NRF_Rece_TH
@@ -78,14 +77,15 @@ extern TaskHandle_t NRF_Rece_TH; // NRF任务句柄
 extern QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
 #define REMOTE_CTRL_DATA_QH Remote_Ctrl_Data_QH
 /************* 传感器数据采集任务 *************/
-#define SENSOR_COLLECTION_TASK_PRIORITY (configMAX_PRIORITIES - 2)
+#define SENSOR_COLLECTION_TASK_PRIORITY (configMAX_PRIORITIES - 3)
 
 extern TaskHandle_t Sensor_Collection_TH; // 传感器数据采集任务句柄
 #define SENSOR_COLLECTION_TH Sensor_Collection_TH
 /************* 传感器数据处理任务 *************/
-#define SENSOR_DATA_PROC_TASK_PRIORITY (configMAX_PRIORITIES - 2)
+#define SENSOR_DATA_PROC_TASK_PRIORITY (configMAX_PRIORITIES - 3)
 
-
+extern TaskHandle_t Sensor_Data_Proc_TH; // 传感器数据处理任务句柄
+#define SENSOR_DATA_PROC_TH Sensor_Data_Proc_TH
 /***************** 对外函数 *****************/
 void USER_FreeRTOS_Init(void);
 #endif

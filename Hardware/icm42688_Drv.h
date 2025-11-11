@@ -68,11 +68,10 @@ typedef enum
 /* 芯片数据结构体 */
 typedef struct
 {
-    int16_t Pre_GYRO[3];               // 上一次陀螺仪原始数据
-    int16_t Pre_ACCEL[3];              // 上一次加速度计原始数据
-    int16_t GYRO_Bias[3];              // 陀螺仪零偏校准
-    float Yaw, Pitch, Roll;            // 欧拉角
-    volatile uint8_t icm_Data_Buf[14]; // 数据缓存区
+    int16_t Pre_GYRO[3];    // 上一次陀螺仪原始数据
+    int16_t Pre_ACCEL[3];   // 上一次加速度计原始数据
+    int16_t GYRO_Bias[3];   // 陀螺仪零偏校准
+    float Yaw, Pitch, Roll; // 欧拉角
 } ICM42688_Value_t;
 
 /* 数据处理参数结构体 */
@@ -90,6 +89,7 @@ typedef struct ICM42688_Driver ICM42688_Driver_t;
 struct ICM42688_Driver
 {
     ICM42688_Value_t ICM_Value;                             // ICM数据
+    volatile uint8_t ICM_Data_Buf[14];                      // DMA数据缓存区
     ICM42688_Para_t ICM_Para;                               // ICM滤波系数
     IIC_Err_Flag Err_Flag;                                  // 错误标志位
     uint16_t Err_Count;                                     // 错误计数

@@ -175,7 +175,7 @@ static void ICM_DMA_Init()
             .DMA_FIFOMode = DMA_FIFOMode_Disable,
             .DMA_FIFOThreshold = DMA_FIFOThreshold_HalfFull,
 
-            .DMA_Memory0BaseAddr = (uint32_t)&ICM_DRV.ICM_Value.icm_Data_Buf,
+            .DMA_Memory0BaseAddr = (uint32_t)&SENSOR_DRV.ICM.ICM_Data_Buf,
             .DMA_MemoryDataSize = DMA_MemoryDataSize_Byte,
             .DMA_MemoryInc = DMA_MemoryInc_Enable,
 
