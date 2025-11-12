@@ -212,3 +212,17 @@ void TIM7_IRQHandler(void)
     portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换    
   }
 }
+
+/****************** 电池电压ADC采集完成中断 ******************/
+void ADC_IRQHandler(void)
+{
+  if(ADC_GetITStatus(ADC_BAT_USE_ADC,ADC_IT_EOC) != RESET)
+  {
+    ADC_ClearITPendingBit(ADC_BAT_USE_ADC,ADC_IT_EOC);
+    /* FreeRTOS任务通知 */
+    BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
+    vTaskNotifyGiveFromISR(ADC_BAT_TH,&pxHigherPriorityTaskWoken);  // 通知任务
+    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换
+
+  }
+}

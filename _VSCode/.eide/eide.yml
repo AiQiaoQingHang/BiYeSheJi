@@ -44,6 +44,7 @@ virtualFolder:
         - path: ../User/Motor_USER.h
         - path: ../User/Sensor_USER.c
         - path: ../User/Sensor_USER.h
+        - path: ../User/ADC_USER.h
       folders: []
     - name: Lib
       files: []

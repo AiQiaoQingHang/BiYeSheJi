@@ -18,7 +18,7 @@ int main()
     USER_Sensor_Init();
     USER_NRF_Init();
     USER_FreeRTOS_Init();
-    TIM_Cmd(PID_Eular_USE_TIM, ENABLE);
+    PID_EUlAR_TIM_START();
     /* 开启调度器 */
     vTaskStartScheduler();
     /* 下面正常不会执行到 */

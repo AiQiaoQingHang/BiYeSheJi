@@ -7,10 +7,71 @@
 #include "Motor_USER.h"
 #include "Periph_Init.h"
 
-static PID_Typedef P_Angle_Drv = {0};       // Pitch外环：角度环
-static PID_Typedef R_Angle_Drv = {0};       // Roll外环：角度环
-static PID_Typedef P_Angle_Acce_Drv = {0}; // Pitch内环：角速度环
-static PID_Typedef R_Angle_Acce_Drv = {0}; // Roll内环：角速度环
+static PID_Typedef P_Angle_Drv = {
+    .Kp = 0.2f,
+    .Ki = 0.2f,
+    .Kd = 0x2f,
+    .dt = 0.005f,
+
+    .OUT_MAX = 700.0f,
+    .OUT_MIN = 0.0f,
+
+    .I_Dead_DecayRate = 0.5f,
+    .I_Dead_Max = 20.0f,
+    .I_Dead_Min = -20.0f,
+    .D_Filter_Rate = 0.8f,
+    .First_Run_Flag = false,
+    .Weak_I_Rate = 0.5f,
+}; // Pitch外环：角度环
+static PID_Typedef R_Angle_Drv = {
+    .Kp = 0.2f,
+    .Ki = 0.2f,
+    .Kd = 0x2f,
+    .dt = 0.005f,
+
+    .OUT_MAX = 700.0f,
+    .OUT_MIN = 0.0f,
+
+    .I_Dead_DecayRate = 0.5f,
+    .I_Dead_Max = 20.0f,
+    .I_Dead_Min = -20.0f,
+    .D_Filter_Rate = 0.8f,
+    .First_Run_Flag = false,
+    .Weak_I_Rate = 0.5f,
+}; // Roll外环：角度环
+static PID_Typedef P_Angle_Acce_Drv = {
+    .Kp = 0.2f,
+    .Ki = 0.2f,
+    .Kd = 0x2f,
+    .dt = 0.005f,
+
+    .OUT_MAX = 700.0f,
+    .OUT_MIN = 0.0f,
+
+    .I_Dead_DecayRate = 0.5f,
+    .I_Dead_Max = 20.0f,
+    .I_Dead_Min = -20.0f,
+    .D_Filter_Rate = 0.8f,
+    .First_Run_Flag = false,
+    .Weak_I_Rate = 0.5f,
+}; // Pitch内环：角速度环
+static PID_Typedef R_Angle_Acce_Drv = {
+    .Kp = 0.2f,
+    .Ki = 0.2f,
+    .Kd = 0x2f,
+    .dt = 0.005f,
+
+    .OUT_MAX = 700.0f,
+    .OUT_MIN = 0.0f,
+
+    .I_Dead_DecayRate = 0.5f,
+    .I_Dead_Max = 20.0f,
+    .I_Dead_Min = -20.0f,
+    .D_Filter_Rate = 0.8f,
+    .First_Run_Flag = false,
+    .Weak_I_Rate = 0.5f,
+}; // Roll内环：角速度环
+
 /**
  * @brief 电机控制
  *
@@ -40,7 +101,7 @@ void USER_Motor_Control(MOTOR_t Motor, uint16_t TIM_CCR)
 
 /**
  * @brief 通用PID计算
- * 
+ *
  * @param Ctrl_Loop 控制环选择
  * @param Feedback 反馈值
  * @param Set_Value 设定值
@@ -48,21 +109,21 @@ void USER_Motor_Control(MOTOR_t Motor, uint16_t TIM_CCR)
  */
 float General_PID_Compute(uint8_t Ctrl_Loop, float Feedback, float Set_Value)
 {
-    switch(Ctrl_Loop)
+    switch (Ctrl_Loop)
     {
-        case P_ANGLE_LOOP :
-            P_Angle_Drv.Sp = Set_Value;
-            return PID_Compute(&P_Angle_Drv,Feedback);
-        case R_ANGLE_LOOP :
-            R_Angle_Drv.Sp = Set_Value;
-            return PID_Compute(&R_Angle_Drv,Feedback);
-        case P_ANGLE_ACCE_LOOP :
-            P_Angle_Acce_Drv.Sp = Set_Value;
-            return PID_Compute(&P_Angle_Acce_Drv,Feedback);
-        case R_ANGLE_ACCE_LOOP :
-            R_Angle_Acce_Drv.Sp = Set_Value;
-            return PID_Compute(&R_Angle_Acce_Drv,Feedback);
-        default :
+    case P_ANGLE_LOOP:
+        P_Angle_Drv.Sp = Set_Value;
+        return PID_Compute(&P_Angle_Drv, Feedback);
+    case R_ANGLE_LOOP:
+        R_Angle_Drv.Sp = Set_Value;
+        return PID_Compute(&R_Angle_Drv, Feedback);
+    case P_ANGLE_ACCE_LOOP:
+        P_Angle_Acce_Drv.Sp = Set_Value;
+        return PID_Compute(&P_Angle_Acce_Drv, Feedback);
+    case R_ANGLE_ACCE_LOOP:
+        R_Angle_Acce_Drv.Sp = Set_Value;
+        return PID_Compute(&R_Angle_Acce_Drv, Feedback);
+    default:
         return 0;
     }
 }

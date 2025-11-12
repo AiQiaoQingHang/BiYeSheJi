@@ -9,10 +9,11 @@ static void NRF_Hardware_Init(void);
 static void PWM_Hardware_Init(void);
 static void PID_Eular_Hardware_Init(void);
 static void Delay_Func_Hardware_Init(void);
+static void ADC_Bat_Init(void);
 
 /**
  * @brief MCU外设初始化
- * 
+ *
  */
 void MCU_Hardware_Init(void)
 {
@@ -22,33 +23,36 @@ void MCU_Hardware_Init(void)
     ICM_Hardware_Init();
     NRF_Hardware_Init();
     PWM_Hardware_Init();
+    ADC_Bat_Init();
     PID_Eular_Hardware_Init();
     Delay_Func_Hardware_Init();
 }
 
 /**
  * @brief 开启所有所需时钟
- * 
+ *
  */
 static void All_Clock_Init(void)
 {
     /* GPIO时钟 */
-    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOB, ENABLE); // 六轴GPIO,NRF GPIO
-    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOE, ENABLE); // NRF GPIO,
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA, ENABLE); // PWM
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOB, ENABLE); // 六轴GPIO,NRF GPIO
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC, ENABLE); // ADC_Bat
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOE, ENABLE); // NRF GPIO,
     /* 外设时钟 */
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE);   // 陀螺仪IIC
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE);   // 六轴IIC
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM6, ENABLE);   // 延迟函数定时器
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM7, ENABLE);   // PID,解算欧拉角定时器
-    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA1, ENABLE);   // DMA1
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA1, ENABLE);   // DMA1,六轴
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, ENABLE);   // NRF
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE); // NRF
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);   // PWM
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_ADC1, ENABLE);   // ADC_Bat
 }
 
 /**
  * @brief 六轴外设初始化
- * 
+ *
  */
 static void ICM_Hardware_Init(void)
 {
@@ -84,7 +88,7 @@ static void ICM_Hardware_Init(void)
 
 /**
  * @brief NRF外设初始化
- * 
+ *
  */
 static void NRF_Hardware_Init(void)
 {
@@ -119,7 +123,7 @@ static void NRF_Hardware_Init(void)
     NVIC_InitTypeDef NRF_IRQ_NVIC_Initstruct = {
         .NVIC_IRQChannel = EXTI4_IRQn,
         .NVIC_IRQChannelCmd = ENABLE,
-        .NVIC_IRQChannelPreemptionPriority = NRF_EXTI_IRQ_PRIORITY,
+        .NVIC_IRQChannelPreemptionPriority = IRQ_PRIORITY_NRF_EXTI,
         .NVIC_IRQChannelSubPriority = 0,
     };
     NVIC_Init(&NRF_IRQ_NVIC_Initstruct);
@@ -160,7 +164,7 @@ static void NRF_Hardware_Init(void)
 
 /**
  * @brief 六轴DMA初始化
- * 
+ *
  */
 static void ICM_DMA_Init()
 {
@@ -193,7 +197,7 @@ static void ICM_DMA_Init()
     NVIC_InitTypeDef ICM_DMA_NVIC_Initstruct = {
         .NVIC_IRQChannel = DMA1_Stream0_IRQn,
         .NVIC_IRQChannelCmd = ENABLE,
-        .NVIC_IRQChannelPreemptionPriority = ICM_DMA_IRQ_PRIORITY, // 抢占优先级 7
+        .NVIC_IRQChannelPreemptionPriority = IRQ_PRIORITY_ICM_DMA, // 抢占优先级 7
         .NVIC_IRQChannelSubPriority = 0,
     };
     NVIC_Init(&ICM_DMA_NVIC_Initstruct);
@@ -201,7 +205,7 @@ static void ICM_DMA_Init()
 
 /**
  * @brief PWM波外设初始化
- * 
+ *
  */
 static void PWM_Hardware_Init(void)
 {
@@ -246,7 +250,7 @@ static void PWM_Hardware_Init(void)
 
 /**
  * @brief PID计算与欧拉角解算外设初始化
- * 
+ *
  */
 static void PID_Eular_Hardware_Init(void)
 {
@@ -263,7 +267,7 @@ static void PID_Eular_Hardware_Init(void)
     NVIC_InitTypeDef PID_Eular_NVIC_Initstruct = {
         .NVIC_IRQChannel = TIM7_IRQn,
         .NVIC_IRQChannelCmd = ENABLE,
-        .NVIC_IRQChannelPreemptionPriority = PID_EULAR_TIM7_IRQ_PRIORITY, // 最高优先级，FreeRTOS使用ISR
+        .NVIC_IRQChannelPreemptionPriority = IRQ_PRIORITY_PID_EULAR_TIM7, // 最高优先级，FreeRTOS使用ISR
         .NVIC_IRQChannelSubPriority = 0,
     };
     NVIC_Init(&PID_Eular_NVIC_Initstruct);
@@ -279,4 +283,42 @@ static void Delay_Func_Hardware_Init(void)
     };
     TIM_TimeBaseInit(Delay_func_USE_TIM, &Delay_func_TIM_Initstruct);
     TIM_Cmd(Delay_func_USE_TIM, DISABLE);
+}
+
+static void ADC_Bat_Init(void)
+{
+    // PC4-ADC_IN14
+    GPIO_InitTypeDef ADC_Bat_GPIO_Initstruct = {
+        .GPIO_Mode = GPIO_Mode_AIN,
+        .GPIO_Pin = GPIO_Pin_4,
+        .GPIO_PuPd = GPIO_PuPd_NOPULL,
+        .GPIO_Speed = GPIO_Speed_2MHz,
+    };
+    GPIO_Init(GPIOC, &ADC_Bat_GPIO_Initstruct);
+    // ADC1_IN14
+    ADC_CommonInitTypeDef ADC_Bat_ADC_Common_Initstruct = {
+        .ADC_DMAAccessMode = ADC_DMAAccessMode_Disabled,
+        .ADC_Mode = ADC_Mode_Independent,
+        .ADC_Prescaler = ADC_Prescaler_Div4, // 84 / 4 = 21Mhz
+        .ADC_TwoSamplingDelay = ADC_TwoSamplingDelay_12Cycles,
+    };
+    ADC_CommonInit(&ADC_Bat_ADC_Common_Initstruct);
+    ADC_InitTypeDef ADC_Bat_ADC_Initstruct = {
+        .ADC_ContinuousConvMode = DISABLE,
+        .ADC_DataAlign = ADC_DataAlign_Right,
+        .ADC_NbrOfConversion = 1,
+        .ADC_Resolution = ADC_Resolution_12b,
+        .ADC_ScanConvMode = DISABLE,
+    };
+    ADC_Init(ADC_BAT_USE_ADC,&ADC_Bat_ADC_Initstruct);
+    ADC_RegularChannelConfig(ADC_BAT_USE_ADC,ADC_Channel_14,1,ADC_SampleTime_56Cycles);
+    ADC_ITConfig(ADC_BAT_USE_ADC,ADC_IT_EOC,ENABLE);
+    NVIC_InitTypeDef ADC_Bat_NVIC_Initstruct = {
+        .NVIC_IRQChannel = ADC_IRQn,
+        .NVIC_IRQChannelCmd = ENABLE,
+        .NVIC_IRQChannelPreemptionPriority = IRQ_PRIORITY_ADC_BAT,
+        .NVIC_IRQChannelSubPriority = 0,
+    };
+    NVIC_Init(&ADC_Bat_NVIC_Initstruct);
+    ADC_Cmd(ADC_BAT_USE_ADC,ENABLE);
 }
