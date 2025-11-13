@@ -171,15 +171,15 @@ void DebugMon_Handler(void)
 /***************** ICM DMA传输完成中断 *****************/
 void DMA1_Stream0_IRQHandler(void)
 {
-  if (DMA_GetITStatus(ICM_DMA, DMA_IT_TCIF0) != RESET)
+  if (DMA_GetITStatus(ICM_DMA_USE, DMA_IT_TCIF0) != RESET)
   {
     /* IIC重新配置 */
     I2C_GenerateSTOP(ICM_USE_IIC, ENABLE);
     I2C_AcknowledgeConfig(ICM_USE_IIC, ENABLE);
     /* DMA重新配置 */
-    DMA_ClearITPendingBit(ICM_DMA, DMA_IT_TCIF0);
-    DMA_Cmd(ICM_DMA, DISABLE);
-    DMA_SetCurrDataCounter(ICM_DMA, ICM_DATA_SIZE);
+    DMA_ClearITPendingBit(ICM_DMA_USE, DMA_IT_TCIF0);
+    DMA_Cmd(ICM_DMA_USE, DISABLE);
+    DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
     /* FreeRTOS信号量 */
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     xSemaphoreGiveFromISR(ICM_DMA_FREE_BH, &xHigherPriorityTaskWoken); // 给予信号量

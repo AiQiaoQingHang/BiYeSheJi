@@ -32,21 +32,26 @@
 static void Control_FreeRTOSTask(void *arg);
 TaskHandle_t Control_TH = NULL;       // 控制任务句柄
 QueueHandle_t ICM_DMA_Free_BH = NULL; // ICM42688的【DMA空闲】二值信号量
+
 /* Sensor_Collection_FreeRTOSTask */
 static void Sensor_Collection_FreeRTOSTask(void *arg);
 TaskHandle_t Sensor_Collection_TH = NULL; // 传感器数据采集任务句柄
+
 /* Sensor_Data_Proc_FreeRTOSTask */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg);
 TaskHandle_t Sensor_Data_Proc_TH = NULL;          // 传感器数据处理任务句柄
 static USER_Eular_Data_t Sensor_Eular_Data = {0}; // 传感器欧拉角数据
+
 /* NRF_Rece_FreeRTOSTask */
 static void NRF_Rece_FreeRTOSTask(void *arg);
-static uint8_t Ack_Payload_Buf[ACK_PAYLOAD_DATA_SIZE] = {0}; // Ack附带载荷缓存区   【float 4字节Pitch】【float 4字节Roll】 || 【电池电压】
+static uint8_t Ack_Payload_Buf[ACK_PAYLOAD_DATA_SIZE] = {0}; // Ack附带载荷缓存区   【float 4字节Pitch】【float 4字节Roll】【float 4字节电池电压】
 TaskHandle_t NRF_Rece_TH = NULL;                             // NRF任务句柄
 QueueHandle_t Remote_Ctrl_Data_QH = NULL;                    // 遥控器控制数据队列
+
 /* ADC_Bat_FreeRTOSTask */
 static void ADC_Bat_FreeRTOSTask(void *arg);
 TaskHandle_t ADC_Bat_TH = NULL;
+
 /* */
 
 /**
@@ -92,13 +97,13 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
         {
             // ICM_DMA超时
             /* DMA重新配置 */
-            DMA_ClearITPendingBit(ICM_DMA, DMA_IT_TCIF0);
-            DMA_Cmd(ICM_DMA, DISABLE);
-            DMA_SetCurrDataCounter(ICM_DMA, ICM_DATA_SIZE);
+            DMA_ClearITPendingBit(ICM_DMA_USE, DMA_IT_TCIF0);
+            DMA_Cmd(ICM_DMA_USE, DISABLE);
+            DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
             __icm_dma_timeout_err_proc();
         }
         SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
-        __magnetometer_data_get();
+        __magnetometer_data_get();  // 磁力计数据获取
         xTaskNotifyGive(SENSOR_DATA_PROC_TH); // 通知任务
         vTaskDelayUntil(&xLastWakeTime, 2);   // 2ms执行一次
     }

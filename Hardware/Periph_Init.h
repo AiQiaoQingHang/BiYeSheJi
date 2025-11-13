@@ -4,7 +4,7 @@
 #include "FreeRTOS.h"
 
 #define Delay_func_USE_TIM TIM6
-#define ICM_DMA DMA1_Stream0
+#define ICM_DMA_USE DMA1_Stream0
 #define ICM_USE_IIC I2C1
 #define NRF_USE_SPI SPI1
 #define PID_Eular_USE_TIM TIM7

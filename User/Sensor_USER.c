@@ -78,7 +78,7 @@ static void USER_ICM_DMA_Start(void)
 {
     I2C_AcknowledgeConfig(ICM_USE_IIC, ENABLE);
     I2C_DMALastTransferCmd(ICM_USE_IIC, ENABLE);
-    DMA_Cmd(ICM_DMA, ENABLE);
+    DMA_Cmd(ICM_DMA_USE, ENABLE);
 }
 
 /**

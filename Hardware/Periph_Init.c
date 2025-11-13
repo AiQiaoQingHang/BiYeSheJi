@@ -149,7 +149,7 @@ static void NRF_Hardware_Init(void)
     GPIO_PinAFConfig(GPIOB, GPIO_PinSource4, GPIO_AF_SPI1);
 
     SPI_InitTypeDef NRF_SPI_Initstruct = {
-        .SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_16,
+        .SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_16, // 84 / 16 = 5Mhz，84 / 8 = 10.5Mhz，NRF最大支持【10Mbits】，实测10.5Mhz也可以
         .SPI_CPHA = SPI_CPHA_1Edge,
         .SPI_CPOL = SPI_CPOL_Low,
         .SPI_DataSize = SPI_DataSize_8b,
@@ -171,7 +171,7 @@ static void ICM_DMA_Init()
     /* DMA1_Channel_1  Stream0*/
     DMA_InitTypeDef ICM_DMA_Initstruct =
         {
-            .DMA_BufferSize = 14,
+            .DMA_BufferSize = ICM_DATA_SIZE,
             .DMA_Channel = DMA_Channel_1,
             .DMA_DIR = DMA_DIR_PeripheralToMemory,
             .DMA_Mode = DMA_Mode_Normal,
@@ -191,9 +191,9 @@ static void ICM_DMA_Init()
             .DMA_MemoryBurst = DMA_MemoryBurst_Single,
             .DMA_PeripheralBurst = DMA_PeripheralBurst_Single,
         };
-    DMA_Init(ICM_DMA, &ICM_DMA_Initstruct);
-    DMA_ITConfig(ICM_DMA, DMA_IT_TC, ENABLE);
-    DMA_Cmd(ICM_DMA, DISABLE);
+    DMA_Init(ICM_DMA_USE, &ICM_DMA_Initstruct);
+    DMA_ITConfig(ICM_DMA_USE, DMA_IT_TC, ENABLE);
+    DMA_Cmd(ICM_DMA_USE, DISABLE);
     NVIC_InitTypeDef ICM_DMA_NVIC_Initstruct = {
         .NVIC_IRQChannel = DMA1_Stream0_IRQn,
         .NVIC_IRQChannelCmd = ENABLE,
@@ -310,9 +310,9 @@ static void ADC_Bat_Init(void)
         .ADC_Resolution = ADC_Resolution_12b,
         .ADC_ScanConvMode = DISABLE,
     };
-    ADC_Init(ADC_BAT_USE_ADC,&ADC_Bat_ADC_Initstruct);
-    ADC_RegularChannelConfig(ADC_BAT_USE_ADC,ADC_Channel_14,1,ADC_SampleTime_56Cycles);
-    ADC_ITConfig(ADC_BAT_USE_ADC,ADC_IT_EOC,ENABLE);
+    ADC_Init(ADC_BAT_USE_ADC, &ADC_Bat_ADC_Initstruct);
+    ADC_RegularChannelConfig(ADC_BAT_USE_ADC, ADC_Channel_14, 1, ADC_SampleTime_56Cycles);
+    ADC_ITConfig(ADC_BAT_USE_ADC, ADC_IT_EOC, ENABLE);
     NVIC_InitTypeDef ADC_Bat_NVIC_Initstruct = {
         .NVIC_IRQChannel = ADC_IRQn,
         .NVIC_IRQChannelCmd = ENABLE,
@@ -320,5 +320,5 @@ static void ADC_Bat_Init(void)
         .NVIC_IRQChannelSubPriority = 0,
     };
     NVIC_Init(&ADC_Bat_NVIC_Initstruct);
-    ADC_Cmd(ADC_BAT_USE_ADC,ENABLE);
+    ADC_Cmd(ADC_BAT_USE_ADC, ENABLE);
 }
