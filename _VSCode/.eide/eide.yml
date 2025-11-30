@@ -34,17 +34,17 @@ virtualFolder:
     - name: User
       files:
         - path: ../User/main.c
-        - path: ../User/Delay_USER.c
-        - path: ../User/Delay_USER.h
-        - path: ../User/NRF24L01_USER.c
-        - path: ../User/NRF24L01_USER.h
-        - path: ../User/Task_USER.c
-        - path: ../User/Task_USER.h
-        - path: ../User/Motor_USER.c
-        - path: ../User/Motor_USER.h
-        - path: ../User/Sensor_USER.c
-        - path: ../User/Sensor_USER.h
-        - path: ../User/ADC_USER.h
+        - path: ../User/APP_Task.c
+        - path: ../User/APP_Task.h
+        - path: ../User/USER_ADC.h
+        - path: ../User/USER_Delay.c
+        - path: ../User/USER_Delay.h
+        - path: ../User/USER_Motor.c
+        - path: ../User/USER_Motor.h
+        - path: ../User/USER_NRF24L01.c
+        - path: ../User/USER_NRF24L01.h
+        - path: ../User/USER_Sensor.c
+        - path: ../User/USER_Sensor.h
       folders: []
     - name: Lib
       files: []
@@ -182,16 +182,16 @@ virtualFolder:
       files:
         - path: ../Hardware/Periph_Init.c
         - path: ../Hardware/Periph_Init.h
-        - path: ../Hardware/icm42688_Drv.c
-        - path: ../Hardware/icm42688_Drv.h
-        - path: ../Hardware/icm42688_Drv_define.h
-        - path: ../Hardware/NRF24L01_Drv.c
-        - path: ../Hardware/NRF24L01_Drv.h
-        - path: ../Hardware/NRF24L01_Drv_Config.h
-        - path: ../Hardware/NRF24L01_Drv_define.h
-        - path: ../Hardware/PID_Config_Drv.h
-        - path: ../Hardware/PID_Drv.c
-        - path: ../Hardware/PID_Drv.h
+        - path: ../Hardware/Drv_icm42688.c
+        - path: ../Hardware/Drv_icm42688.h
+        - path: ../Hardware/Drv_icm42688_define.h
+        - path: ../Hardware/Drv_NRF24L01.c
+        - path: ../Hardware/Drv_NRF24L01.h
+        - path: ../Hardware/Drv_NRF24L01_Config.h
+        - path: ../Hardware/Drv_PID.c
+        - path: ../Hardware/Drv_PID.h
+        - path: ../Hardware/Drv_PID_Config.h
+        - path: ../Hardware/Drv_NRF24L01_define.h
       folders: []
 dependenceList: []
 outDir: build

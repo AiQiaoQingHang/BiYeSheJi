@@ -1,6 +1,6 @@
 #include "Periph_Init.h"
 #include "stm32f4xx.h"
-#include "Sensor_USER.h"
+#include "USER_Sensor.h"
 
 static void All_Clock_Init(void);
 static void ICM_Hardware_Init(void);
@@ -19,7 +19,7 @@ void MCU_Hardware_Init(void)
 {
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4); // FreeRTOS不需要响应优先级
     All_Clock_Init();
-    ICM_DMA_Init();
+    ICM_DMA_Init(); 
     ICM_Hardware_Init();
     NRF_Hardware_Init();
     PWM_Hardware_Init();

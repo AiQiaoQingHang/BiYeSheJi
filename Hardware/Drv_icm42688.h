@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "icm42688_Drv_define.h" //引用寄存器地址映射宏定义
+#include "Drv_icm42688_define.h" //引用寄存器地址映射宏定义
 
 #define ICM_TEMP_DATA_SIZE_8BIT 2                                                                             // 温度计数据大小【单位：字节】
 #define ICM_ACCEL_DATA_SIZE_8BIT 6                                                                            // 加速度计数据大小【单位：字节】

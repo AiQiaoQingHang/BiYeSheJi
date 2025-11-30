@@ -5,11 +5,11 @@
 #include "FreeRTOS.h"
 #include "task.h"
 /* 个人库函数 */
-#include "Sensor_USER.h"
+#include "USER_Sensor.h"
 #include "Periph_Init.h"
-#include "Delay_USER.h"
-#include "NRF24L01_USER.h"
-#include "Task_USER.h"
+#include "USER_Delay.h"
+#include "USER_NRF24L01.h"
+#include "APP_Task.h"
 
 int main()
 {

@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include "PID_Drv.h"
+#include "Drv_PID.h"
 
 /********************************************************************
  *简    介：PID配置参数无效错误函数
@@ -180,7 +180,7 @@ float PID_Compute(PID_Typedef *PID_struct, float Fb)
         /*----------动态积分限幅，此处的限制为积分值【即 COi / Ki 】---------------*/
         float I_MAX = PID_struct->OUT_MAX / PID_struct->Ki;
         float I_MIN = PID_struct->OUT_MIN / PID_struct->Ki;
-        /*   解   当处于饱和状态时，由于开关开到最大，输出接近一个固定值，此时【 P 控制器】和【 D 控制器】随着时间推移占比相对积分会越来越小，积分累计误差会越来越大
+        /*  解   当处于饱和状态时，由于开关开到最大，输出接近一个固定值，此时【 P 控制器】和【 D 控制器】随着时间推移占比相对积分会越来越小，积分累计误差会越来越大
             释   最终导致【 I 控制器】处于主导地位，就是说相对 【PID总控制器输出】，【 I 控制器】输出会占很大比重
             公   公式 CO = Cp + Ci + Cd，  Cp 与 Cd 比重较小，抹去得到 CO = Ci = （Ki * I），为了确保【 I 控制器】单独作用也不会
             式   超过 C0 ，那么 Imax = （COmax / Ki），Imin = （COmin / Ki）
@@ -223,7 +223,9 @@ float PID_Compute(PID_Typedef *PID_struct, float Fb)
 #if D_Filter_Enable == PID_ENABLE
         // 互补滤波
         if (PID_struct->First_Run_Flag == false) // 避开第一次执行
+        {
             cur_differ = (cur_differ * PID_struct->D_Filter_Rate) + ((1 - PID_struct->D_Filter_Rate) * PID_struct->pre_D_Value);
+        }
 #endif
     }
     else

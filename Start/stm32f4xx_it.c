@@ -30,9 +30,9 @@
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f4xx_it.h"
 #include "Periph_Init.h"
-#include "Task_USER.h"
-#include "NRF24L01_USER.h"
-#include "Sensor_USER.h"
+#include "APP_Task.h"
+#include "USER_NRF24L01.h"
+#include "USER_Sensor.h"
 /** @addtogroup Template_Project
  * @{
  */

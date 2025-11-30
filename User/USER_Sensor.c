@@ -1,10 +1,10 @@
 /* 官方库及驱动函数 */
 #include "stm32f4xx.h"
-#include "icm42688_Drv.h"
+#include "Drv_icm42688.h"
 /* 个人库函数 */
-#include "Sensor_USER.h"
+#include "USER_Sensor.h"
 #include "Periph_Init.h"
-#include "Delay_USER.h"
+#include "USER_Delay.h"
 
 static bool IIC_GenerateStart(void);                   // 发送起始位
 static bool IIC_SendAddr(uint8_t Addr, bool IS_Write); // 发送设备地址
