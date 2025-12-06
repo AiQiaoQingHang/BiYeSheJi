@@ -92,7 +92,7 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
     {
         xLastWakeTime = xTaskGetTickCount();
         SEMA_TAKE_CHECK(xSemaphoreTake(ICM_DMA_FREE_BH, portMAX_DELAY), SEMA_TAKE_ERR_PROC_DEFAULT); // 等待ICM_DMA空闲
-        USER_ICM_DMA_UPDATA(&SENSOR_DRV.ICM);                                                        // 中断里给予信号量
+        USER_ICM_DMA_UPDATA(SENSOR_DRV.ICM);                                                         // 中断里给予信号量
         if (xSemaphoreTake(ICM_DMA_FREE_BH, pdTICKS_TO_MS(3)) != pdTRUE)                             // 等待DMA搬运结束
         {
             // ICM_DMA超时
@@ -103,9 +103,9 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
             __icm_dma_timeout_err_proc();
         }
         SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
-        __magnetometer_data_get();  // 磁力计数据获取
-        xTaskNotifyGive(SENSOR_DATA_PROC_TH); // 通知任务
-        vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);   // 2ms执行一次
+        __magnetometer_data_get();                                                    // 磁力计数据获取
+        xTaskNotifyGive(SENSOR_DATA_PROC_TH);                                         // 通知任务
+        vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);                   // 2ms执行一次
     }
 }
 
@@ -116,33 +116,45 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
  */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
 {
-    Sensor_Drive_t Sensor_Drv_Buf = {0}; // 传感器数据本地快照
+    ICM42688_Driver_t ICM_Drv_Buf = {0};
+    memcpy(&ICM_Drv_Buf, SENSOR_DRV.ICM, sizeof(ICM42688_Driver_t)); // 从一级传感器拷贝本地快照
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待传感器采集任务通知
-        taskENTER_CRITICAL();                    // 进入任务级临界拷贝本地快照
-        memcpy(&Sensor_Drv_Buf, &SENSOR_DRV, sizeof(Sensor_Drive_t));
+
+        taskENTER_CRITICAL();                    // 仅拷贝所需内容到本地快照，避免拷贝的开销
+        memcpy(&ICM_Drv_Buf.ICM_Value, &SENSOR_DRV.ICM->ICM_Value, sizeof(ICM42688_Value_t));
+        memcpy(&ICM_Drv_Buf.ICM_Para, &SENSOR_DRV.ICM->ICM_Para, sizeof(ICM42688_Para_t));
+        memcpy(&ICM_Drv_Buf.ICM_Data_Buf, &SENSOR_DRV.ICM->ICM_Data_Buf, ICM_DATA_BUF_SIZE * sizeof(uint8_t));
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+        memcpy(&ICM_Drv_Buf.ICM_Dyna_Para, &SENSOR_DRV.ICM->ICM_Dyna_Para, sizeof(ICM42688_Dyna_Para_t));
+#endif
         taskEXIT_CRITICAL();
 
-        BYTESWAP_ARRAY_16BIT(&Sensor_Drv_Buf.ICM.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
-        USER_ICM_ACCEL_GYRO_Fil(&Sensor_Drv_Buf.ICM);                                    // 数据滤波
-        USER_ICM_Slove_Eular(&Sensor_Drv_Buf.ICM);                                       // 解算欧拉角
+        BYTESWAP_ARRAY_16BIT(&ICM_Drv_Buf.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
+        USER_ICM_ACCEL_GYRO_Fil(&ICM_Drv_Buf);                                    // 数据滤波
+        USER_ICM_Slove_Eular(&ICM_Drv_Buf);                                       // 解算欧拉角
 
         /* 拆分临界区，若有高优先级则先执行高优先级 */
         taskENTER_CRITICAL();
-        memcpy(&SENSOR_DRV.ICM.ICM_Value, &Sensor_Drv_Buf.ICM.ICM_Value, sizeof(ICM42688_Value_t)); // 需要保持数据连续性，维护内部上一次的值和欧拉角
+        memcpy(&Sensor_Drv.ICM->ICM_Value, &ICM_Drv_Buf.ICM_Value, sizeof(ICM42688_Value_t)); // 将缓存区数据更新到源结构体，维护源结构体
+        memcpy(&Sensor_Drv.ICM->ICM_Para, &ICM_Drv_Buf.ICM_Para, sizeof(ICM42688_Para_t));
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+        memcpy(&Sensor_Drv.ICM->ICM_Dyna_Para, &ICM_Drv_Buf.ICM_Dyna_Para, sizeof(ICM42688_Dyna_Para_t));
+#endif
         taskEXIT_CRITICAL();
 
         taskENTER_CRITICAL();
         /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &Sensor_Drv_Buf.ICM.ICM_Value.Pitch, sizeof(float));
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &Sensor_Drv_Buf.ICM.ICM_Value.Roll, sizeof(float));
+        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &ICM_Drv_Buf.ICM_Value.Pitch, sizeof(float));
+        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &ICM_Drv_Buf.ICM_Value.Roll, sizeof(float));
         taskEXIT_CRITICAL();
-
+        
+        /* 把欧拉角数据拷贝一份给PID控制使用 */
         taskENTER_CRITICAL();
-        Sensor_Eular_Data.Pitch = Sensor_Drv_Buf.ICM.ICM_Value.Pitch;
-        Sensor_Eular_Data.Roll = Sensor_Drv_Buf.ICM.ICM_Value.Roll;
-        Sensor_Eular_Data.Yaw = Sensor_Drv_Buf.ICM.ICM_Value.Yaw;
+        Sensor_Eular_Data.Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
+        Sensor_Eular_Data.Roll = ICM_Drv_Buf.ICM_Value.Roll;
+        Sensor_Eular_Data.Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
         taskEXIT_CRITICAL();
     }
 }
@@ -164,8 +176,9 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
         USER_NRF_W_TXFIFO(&NRF_DRV, W_TX_ACK_PAYLOAD, Ack_Payload_Buf, sizeof(Ack_Payload_Buf), 0); // 写Ack附带载荷
         taskEXIT_CRITICAL();
 
-        USER_NRF_ClearITFLAG(&NRF_DRV, RX_DR);                                                      // 清除中断标志位，恢复引脚电平
+        USER_NRF_ClearITFLAG(&NRF_DRV, RX_DR); // 清除中断标志位，恢复引脚电平
         USER_NRF_R_RxFIFO(&NRF_DRV, &Rx_Buf);
+        USER_NRF_ClearFIFORx(&NRF_DRV);
         if ((Rx_Buf.Data[0] == NRF_DATA_HEAD) && (Rx_Buf.Data[NRF_DATA_SIZE_BYTE - 1] == NRF_DATA_END))
         {
             // 发送端直接定义结构体，再用8位指针与sizeof配合将结构体整体打包发送（包含填充字节），避免内存对齐问题，注意要小于32字节
@@ -181,13 +194,13 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
 
 /**
  * @brief 电池电压采集任务
- * 
- * @param arg 
+ *
+ * @param arg
  */
 static void ADC_Bat_FreeRTOSTask(void *arg)
 {
     TickType_t xLastWakeTime = 0;
-    while(1)
+    while (1)
     {
         ADC_BAT_START();
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，在ADC采集完成中断中给与
@@ -195,12 +208,12 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
         float Bat_Value = USER_ADC_TO_VOLTAGE(USER_GET_ADC_VALUE(ADC_BAT_USE_ADC)); // 获取ADC值后反推实际电压值
 
         taskENTER_CRITICAL();
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_BAT_OFFSET],&Bat_Value,sizeof(float));  // 把数据写到Ack缓存区
+        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_BAT_OFFSET], &Bat_Value, sizeof(float)); // 把数据写到Ack缓存区
         taskEXIT_CRITICAL();
 
         __low_bat_voltage_proc();
 
-        xTaskDelayUntil(&xLastWakeTime,TS_ADC_BAT_TASK);
+        xTaskDelayUntil(&xLastWakeTime, TS_ADC_BAT_TASK);
     }
 }
 

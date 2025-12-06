@@ -40,4 +40,9 @@ static inline void USER_NRF_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Re
 {
     NRF24L01_R_RxFIFO(drv,Rece);
 }
+
+static inline void USER_NRF_ClearFIFORx(NRF24L01_Driver_t *drv)
+{
+    NRF24L01_ClearFIFORx(drv);
+}
 #endif

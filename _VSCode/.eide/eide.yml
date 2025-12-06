@@ -192,6 +192,7 @@ virtualFolder:
         - path: ../Hardware/Drv_PID.h
         - path: ../Hardware/Drv_PID_Config.h
         - path: ../Hardware/Drv_NRF24L01_define.h
+        - path: ../Hardware/Drv_icm42688_Config.h
       folders: []
 dependenceList: []
 outDir: build
@@ -236,7 +237,7 @@ targets:
             c99-mode: true
             gnu-extensions: true
             one-elf-section-per-function: true
-            optimization: level-2
+            optimization: level-0
             warnings: all-warnings
           global:
             output-debug-info: enable

@@ -9,11 +9,11 @@
 
 // 顶层传感器结构体
 typedef struct {
-    ICM42688_Driver_t ICM;
+    ICM42688_Driver_t* ICM;
 }Sensor_Drive_t;
 
 #define ICM_Addr 0x68
-#define ICM_DATA_SIZE 14    // 读取数据长度，用于DMA
+#define ICM_DATA_SIZE ICM_DATA_BUF_SIZE    // 读取数据长度，用于DMA
 
 extern Sensor_Drive_t Sensor_Drv;
 #define SENSOR_DRV Sensor_Drv

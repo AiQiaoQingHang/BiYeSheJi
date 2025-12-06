@@ -1,7 +1,7 @@
 #include <stdint.h>
-#include "Drv_icm42688.h"
 #include <math.h>
 #include <string.h>
+#include "Drv_icm42688.h"
 
 /********************************************************************
  *简	介：icm42688初始化
@@ -343,7 +343,57 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     float A_Pitch = (atan2(ACCEL_Buf[1], ACCEL_Buf[2]) * RAD_TO_ANGLE); // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
     float A_Roll = (-atan2(ACCEL_Buf[0], ACCEL_Buf[2]) * RAD_TO_ANGLE); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
     /*互补滤波*/
+#if BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE && BASE_STD_DEV_DYNA_MODE_ENABLE // 预编译防止同时开启
+#error "ERROR: BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE and BASE_STD_DEV_DYNA_MODE_ENABLE cannot both be Enable!"
+#endif
+
+#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1)                          // 基于三轴矢量和自适应互补滤波
+    float Cur_Magn = THREE_AXIS_VECTOR_SUM(ACCEL_Buf[0], ACCEL_Buf[1], ACCEL_Buf[2]);                                         // 当前三轴矢量和
+    float Cur_Ratio = fabs(Cur_Magn - Driver->ICM_Dyna_Para.Dyna_Static_Mag_Ref) / Driver->ICM_Dyna_Para.Dyna_Static_Mag_Ref; // 当前变化率   （当前模长 - 参考模长）/ 参考模长
+    if (Cur_Ratio < Driver->ICM_Dyna_Para.Dyna_DeadZone_Ratio)
+    {
+        Driver->ICM_Para.Fil_Power = Driver->ICM_Dyna_Para.Dyna_Alpha_Min; // 当前变化率处于死区内，更相信加速度计
+    }
+    else // 变化率大，动态调整系数，使其更相信陀螺仪
+    {
+        Cur_Ratio = fminf(Cur_Ratio, Driver->ICM_Dyna_Para.Dyna_Max_Accel_Ratio); // 限制最大变化率
+        // 将 [0 + Dyna_DeadZone_Ratio, Dyna_Max_Accel_Ratio] 映射到 [Dyna_Alpha_Min, Dyna_Alpha_Max]
+        Driver->ICM_Para.Fil_Power = LINEAR_MAP(0.0f,
+                                                Driver->ICM_Dyna_Para.Dyna_Max_Accel_Ratio,
+                                                Cur_Ratio,
+                                                Driver->ICM_Dyna_Para.Dyna_Alpha_Min,
+                                                Driver->ICM_Dyna_Para.Dyna_Alpha_Max);
+    }
+#endif
+
+#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_STD_DEV_DYNA_MODE_ENABLE == 1) // 基于标准差滑动窗口自适应互补滤波
+    /* 标准差计算 */
+    float Cur_Magn = THREE_AXIS_VECTOR_SUM(ACCEL_Buf[0], ACCEL_Buf[1], ACCEL_Buf[2]); // 当前三轴矢量和平方
+    REMOVE_OLDEST_VALUE(Driver, Cur_Magn);                                            // 去除最旧值并更新索引
+    float Window_Sum = 0.0f;
+    for (uint8_t i = 0; i < VARIANCE_BUFFER_SIZE; i++)
+    {
+        Window_Sum += Driver->ICM_Dyna_Para.Var_Buf[i]; // 求窗口和
+    }
+    float Window_Average = (Window_Sum / VARIANCE_BUFFER_SIZE); // 求平均值
+    float Var_Sum = 0.0f;
+    for (uint8_t i = 0; i < VARIANCE_BUFFER_SIZE; i++)
+    {
+        float Diff_Temp = (Driver->ICM_Dyna_Para.Var_Buf[i] - Window_Average);
+        Var_Sum += Diff_Temp * Diff_Temp; // 求误差和
+    }
+    float Std_Dev = sqrtf((Var_Sum / VARIANCE_BUFFER_SIZE)); // 标准差
+    Driver->ICM_Para.Fil_Power = LINEAR_MAP(Driver->ICM_Dyna_Para.Std_Dev_Min,
+                                            Driver->ICM_Dyna_Para.Std_Dev_Max,
+                                            Std_Dev,
+                                            Driver->ICM_Dyna_Para.Dyna_Alpha_Min,
+                                            Driver->ICM_Dyna_Para.Dyna_Alpha_Max);
+    Driver->ICM_Para.Fil_Power = fmaxf(fminf(Driver->ICM_Para.Fil_Power, Driver->ICM_Dyna_Para.Dyna_Alpha_Max),
+                                       Driver->ICM_Dyna_Para.Dyna_Alpha_Min); // 限制大小
+#endif
+
     Driver->ICM_Value.Pitch = (G_Pitch * (Driver->ICM_Para.Fil_Power) + (1 - (Driver->ICM_Para.Fil_Power)) * A_Pitch);
     Driver->ICM_Value.Roll = (G_Roll * (Driver->ICM_Para.Fil_Power) + (1 - (Driver->ICM_Para.Fil_Power)) * A_Roll);
     Driver->ICM_Value.Yaw = G_Yaw;
+    // printf("%f,%f\r\n",Driver->ICM_Value.Pitch,Driver->ICM_Para.Fil_Power);
 }

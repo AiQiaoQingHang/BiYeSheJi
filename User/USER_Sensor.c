@@ -6,6 +6,7 @@
 #include "Periph_Init.h"
 #include "USER_Delay.h"
 
+
 static bool IIC_GenerateStart(void);                   // 发送起始位
 static bool IIC_SendAddr(uint8_t Addr, bool IS_Write); // 发送设备地址
 static bool IIC_SendData(uint8_t Data_Buf);            // 发送【1字节】数据
@@ -25,11 +26,25 @@ static ICM42688_Driver_t ICM_Drv = {
     .Err_CallBack = IIC_Err_CallBack,
     .DMA_Start = USER_ICM_DMA_Start,
     .ICM_Para.ACCEL_Alone_Fil = 0.8f,
-    .ICM_Para.Fil_Power = 0.8f,
+    .ICM_Para.Fil_Power = 0.5f,
     .ICM_Para.GYRO_Alone_Fil = 0.8f,
     .ICM_Para.Ts = 0.005f,
     .ICM_Value = 0,
     .Dev_Addr = ICM_Addr,
+#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1)
+    .ICM_Dyna_Para.Dyna_DeadZone_Ratio = 0.03f,
+    .ICM_Dyna_Para.Dyna_Alpha_Max = 0.8f,
+    .ICM_Dyna_Para.Dyna_Alpha_Min = 0.5f,
+    .ICM_Dyna_Para.Dyna_Static_Mag_Ref = 8192.0f,
+    .ICM_Dyna_Para.Dyna_Max_Accel_Ratio = 0.4f,
+#endif
+#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_STD_DEV_DYNA_MODE_ENABLE == 1)
+    .ICM_Dyna_Para.Dyna_Alpha_Max = 0.95f,
+    .ICM_Dyna_Para.Dyna_Alpha_Min = 0.6f,
+    .ICM_Dyna_Para.Oldest_Index = 0,
+    .ICM_Dyna_Para.Std_Dev_Max = 2000.0f,
+    .ICM_Dyna_Para.Std_Dev_Min = 100.0f
+#endif
 }; // 二级传感器
 
 Sensor_Drive_t Sensor_Drv = {0};// 顶层传感器
@@ -40,26 +55,10 @@ Sensor_Drive_t Sensor_Drv = {0};// 顶层传感器
  */
 void USER_Sensor_Init(void)
 {
-    SENSOR_DRV.ICM = ICM_Drv;
-    icm42688_Default_Init(&SENSOR_DRV.ICM);
+    SENSOR_DRV.ICM = &ICM_Drv;
+    ICM_DMA_Init(); // DMA地址需在一级传感器内地址有效才能确保绑定地址成功
+    icm42688_Default_Init(SENSOR_DRV.ICM);
 }
-
-// /**
-//  * @brief 更新ICM42688数据
-//  *
-//  * @param Drv 驱动结构体
-//  * @return true
-//  * @return false
-//  */
-// static bool USER_ICM_UPData(ICM42688_Driver_t* Drv)
-// {
-//     if (!(icm42688_UpAllData(Drv, true)))
-//     {
-//         return false;
-//     }
-//     icm42688_Slove_Eular(Drv);
-//     return true;
-// }
 
 /**
  * @brief 微秒延迟

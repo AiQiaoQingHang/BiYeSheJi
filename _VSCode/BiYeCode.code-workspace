@@ -27,7 +27,8 @@
             "*.cpp": "cpp",
             "*.cxx": "cpp",
             "*.cc": "cpp",
-            "limits": "c"
+            "limits": "c",
+            "cmath": "c"
         },
         "[yaml]": {
             "editor.insertSpaces": true,

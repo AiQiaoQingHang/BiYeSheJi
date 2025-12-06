@@ -4,7 +4,6 @@
 
 static void All_Clock_Init(void);
 static void ICM_Hardware_Init(void);
-static void ICM_DMA_Init(void);
 static void NRF_Hardware_Init(void);
 static void PWM_Hardware_Init(void);
 static void PID_Eular_Hardware_Init(void);
@@ -19,7 +18,6 @@ void MCU_Hardware_Init(void)
 {
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4); // FreeRTOS不需要响应优先级
     All_Clock_Init();
-    ICM_DMA_Init(); 
     ICM_Hardware_Init();
     NRF_Hardware_Init();
     PWM_Hardware_Init();
@@ -166,7 +164,7 @@ static void NRF_Hardware_Init(void)
  * @brief 六轴DMA初始化
  *
  */
-static void ICM_DMA_Init()
+void ICM_DMA_Init()
 {
     /* DMA1_Channel_1  Stream0*/
     DMA_InitTypeDef ICM_DMA_Initstruct =
@@ -179,7 +177,7 @@ static void ICM_DMA_Init()
             .DMA_FIFOMode = DMA_FIFOMode_Disable,
             .DMA_FIFOThreshold = DMA_FIFOThreshold_HalfFull,
 
-            .DMA_Memory0BaseAddr = (uint32_t)&SENSOR_DRV.ICM.ICM_Data_Buf,
+            .DMA_Memory0BaseAddr = (uint32_t)&SENSOR_DRV.ICM->ICM_Data_Buf,
             .DMA_MemoryDataSize = DMA_MemoryDataSize_Byte,
             .DMA_MemoryInc = DMA_MemoryInc_Enable,
 

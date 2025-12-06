@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "Drv_icm42688_define.h" //引用寄存器地址映射宏定义
+#include "Drv_icm42688_Config.h"
 
 #define ICM_TEMP_DATA_SIZE_8BIT 2                                                                             // 温度计数据大小【单位：字节】
 #define ICM_ACCEL_DATA_SIZE_8BIT 6                                                                            // 加速度计数据大小【单位：字节】
@@ -24,7 +25,9 @@
 #define ICM_GYRO_DATA_OFFSET_16BIT (ICM_GYRO_DATA_OFFSET_8BIT / 2)   // 陀螺仪数据在驱动结构体内的数据数组偏移【单位：半字】
 
 #define RAD_TO_ANGLE 57.2958f // 弧度转角度系数
+#define ICM_DATA_BUF_SIZE 14
 
+/* 错误检查 */
 #define ERR_CHECK(Driver_Command, IIC_Err)    \
     do                                        \
     {                                         \
@@ -40,6 +43,7 @@
         }                                     \
     } while (0)
 
+/* 交换字节序 */
 #define BYTESWAP_16BIT(data) ((int16_t)((((data) & 0x00FF) << 8) | (((data) & 0xFF00) >> 8)))
 #define BYTESWAP_ARRAY_16BIT(Arr_Ptr_16Bit, Arr_Size_16Bit) \
     do                                                      \
@@ -50,6 +54,22 @@
             (Arr)[i] = BYTESWAP_16BIT((Arr)[i]);            \
         }                                                   \
     } while (0)
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+/* 线性映射 */
+#define LINEAR_MAP(Orig_Min, Orig_Max, Cur_Value, Tar_Min, Tar_Max) \
+    ((Tar_Min) + ((Tar_Max) - (Tar_Min)) * (((Cur_Value) - (Orig_Min)) / ((Orig_Max) - (Orig_Min))))
+/* 三轴模长 */
+#define THREE_AXIS_VECTOR_SUM(X, Y, Z) \
+    (sqrtf((X) * (X) + (Y) * (Y) + (Z) * (Z)))
+/* 去除最旧值并更新索引 */
+#define REMOVE_OLDEST_VALUE(Drv, New_Value)                                            \
+    do                                                                                 \
+    {                                                                                  \
+        (Drv)->ICM_Dyna_Para.Var_Buf[(Drv)->ICM_Dyna_Para.Oldest_Index] = (New_Value); \
+        (Drv)->ICM_Dyna_Para.Oldest_Index =                                            \
+            ((Drv)->ICM_Dyna_Para.Oldest_Index + 1) % VARIANCE_BUFFER_SIZE;            \
+    } while (0)
+#endif
 
 /* IIC错误枚举 */
 typedef enum
@@ -74,7 +94,7 @@ typedef struct
     float Yaw, Pitch, Roll; // 欧拉角
 } ICM42688_Value_t;
 
-/* 数据处理参数结构体 */
+/* 常规数据处理参数结构体 */
 typedef struct
 {
     float Ts;              // 采样周期
@@ -83,14 +103,37 @@ typedef struct
     float ACCEL_Alone_Fil; // 加速度计单独滤波系数
 } ICM42688_Para_t;
 
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+/* 动态数据处理参数 */
+typedef struct
+{
+#if BASE_STD_DEV_DYNA_MODE_ENABLE == 1
+    float Var_Buf[VARIANCE_BUFFER_SIZE]; // 滑动窗口（方差缓存区）
+    uint8_t Oldest_Index;                // 最旧数据索引
+    float Std_Dev_Max;                   // 标准差最大值，此值决定何时将滤波系数调到最大，即Dyna_Alpha_Max
+    float Std_Dev_Min;                   // 标准差最小值，0-Var_Min，即死区；此值决定何时将滤波系数调到最小，即Dyna_Alpha_Min
+#endif
+#if BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1
+    float Dyna_Static_Mag_Ref;  // 参考静态模值，此值参考加速度计标准值，例如 4g 量程为 8192LSB
+    float Dyna_DeadZone_Ratio;  // 死区变化率
+    float Dyna_Max_Accel_Ratio; // 最大加速度变化率率限制，当变化率为此值时，权重为Dyna_Alpha_Max
+#endif
+    float Dyna_Alpha_Max; // 动态滤波系数最大值,此值越【大】，【高动态】下就越相信陀螺仪
+    float Dyna_Alpha_Min; // 动态滤波系数最小值，此值越【大】，【低动态】下就越相信加速度计
+} ICM42688_Dyna_Para_t;
+#endif
+
 struct ICM42688_Driver;
 typedef struct ICM42688_Driver ICM42688_Driver_t;
 /* 芯片控制结构体 */
 struct ICM42688_Driver
 {
-    ICM42688_Value_t ICM_Value;                             // ICM数据
-    volatile uint8_t ICM_Data_Buf[14];                      // DMA数据缓存区
-    ICM42688_Para_t ICM_Para;                               // ICM滤波系数
+    ICM42688_Value_t ICM_Value;                       // ICM数据
+    volatile uint8_t ICM_Data_Buf[ICM_DATA_BUF_SIZE]; // DMA数据缓存区
+    ICM42688_Para_t ICM_Para;                         // ICM常规数据处理参数
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+    ICM42688_Dyna_Para_t ICM_Dyna_Para; // ICM动态数据处理参数
+#endif
     IIC_Err_Flag Err_Flag;                                  // 错误标志位
     uint16_t Err_Count;                                     // 错误计数
     uint8_t Dev_Addr;                                       // 设备地址（原始地址）
