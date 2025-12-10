@@ -36,9 +36,9 @@ static inline void USER_NRF_ClearITFLAG(NRF24L01_Driver_t *drv, Reg_STATUS IT_FL
     NRF24L01_ClearITFLAG(drv,IT_FLAG);
 }
 
-static inline void USER_NRF_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
+static inline void USER_NRF_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
 {
-    NRF24L01_R_RxFIFO(drv,Rece);
+    NRF24L01_R_RxFIFO_LatestData(drv,Rece);
 }
 
 static inline void USER_NRF_ClearFIFORx(NRF24L01_Driver_t *drv)

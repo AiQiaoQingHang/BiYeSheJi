@@ -112,6 +112,17 @@ static void icm42688_ACCEL_Fil(ICM42688_Driver_t *Driver, int16_t *New_Data)
 }
 
 /**
+ * @brief 陀螺仪和加速度计数据滤波
+ *
+ * @param Driver 驱动结构体
+ */
+void icm42688_ACCEL_GYRO_Fil(ICM42688_Driver_t *Driver)
+{
+    icm42688_ACCEL_Fil(Driver, (int16_t *)&Driver->ICM_Data_Buf[ICM_ACCEL_DATA_OFFSET_8BIT]);
+    icm42688_GYRO_Fil(Driver, (int16_t *)&Driver->ICM_Data_Buf[ICM_GYRO_DATA_OFFSET_8BIT]);
+}
+
+/**
  * @brief 读取芯片ID
  *
  * @param Driver 驱动结构体
@@ -253,17 +264,6 @@ bool icm42688_UpAllData(ICM42688_Driver_t *Driver, bool Fil_EN)
 }
 
 /**
- * @brief 陀螺仪和加速度计数据滤波
- *
- * @param Driver 驱动结构体
- */
-void icm42688_ACCEL_GYRO_Fil(ICM42688_Driver_t *Driver)
-{
-    icm42688_ACCEL_Fil(Driver, (int16_t *)&Driver->ICM_Data_Buf[ICM_ACCEL_DATA_OFFSET_8BIT]);
-    icm42688_GYRO_Fil(Driver, (int16_t *)&Driver->ICM_Data_Buf[ICM_GYRO_DATA_OFFSET_8BIT]);
-}
-
-/**
  * @brief 使用DMA更新数据
  *
  * @param Driver 驱动结构体
@@ -317,9 +317,9 @@ uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t 
         }
     }
     /*求均值*/
-    Driver->ICM_Value.GYRO_Bias[0] = (int16_t)((float)Sum_GYRO_Bias[0] / (float)num_samples); // 【X】
-    Driver->ICM_Value.GYRO_Bias[1] = (int16_t)((float)Sum_GYRO_Bias[1] / (float)num_samples); // 【Y】
-    Driver->ICM_Value.GYRO_Bias[2] = (int16_t)((float)Sum_GYRO_Bias[2] / (float)num_samples); // 【Z】
+    Driver->ICM_Value.GYRO_Bias[0] = (int16_t)((float)Sum_GYRO_Bias[0] / (float)Count); // 【X】
+    Driver->ICM_Value.GYRO_Bias[1] = (int16_t)((float)Sum_GYRO_Bias[1] / (float)Count); // 【Y】
+    Driver->ICM_Value.GYRO_Bias[2] = (int16_t)((float)Sum_GYRO_Bias[2] / (float)Count); // 【Z】
     return Count;
 }
 

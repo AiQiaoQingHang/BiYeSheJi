@@ -1,6 +1,7 @@
 #ifndef NRF24L01_H
 #define NRF24L01_H
 #include <stdint.h>
+#include <stdbool.h>
 #include "Drv_NRF24L01_define.h" //引用NRF24L01寄存器映射与指令宏定义
 #include "Drv_NRF24L01_Config.h"
 /*--------------------------------- 调 试 相 关 -----------------------------------*/
@@ -177,12 +178,14 @@ void NRF24L01_EnterStandby_1(NRF24L01_Driver_t *drv);                           
 void NRF24L01_ClearFIFOTx(NRF24L01_Driver_t *drv);                                                              // 清空FIFOTx
 void NRF24L01_ClearFIFORx(NRF24L01_Driver_t *drv);                                                              // 清空FIFORx
 void NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece);                                          // 读Rx_FIFO【静态载荷】【动态载荷】
+void NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece);                               // 获取最新Rx_FIFO的值【静态载荷】【动态载荷】
 void NRF24L01_W_TxFIFO(NRF24L01_Driver_t *drv, W_TX_Command W_TX, uint8_t *Send, uint8_t size, uint8_t Pipe_X); // 写Tx_FIFO
 void NRF24L01_SendData(NRF24L01_Driver_t *drv);                                                                 // 发送数据
 NRF24L01_FLAG_Status NRF24L01_GetITFLAG(NRF24L01_Driver_t *drv, Reg_STATUS IT_FLAG);                            // 获取中断标志位
 void NRF24L01_ClearITFLAG(NRF24L01_Driver_t *drv, Reg_STATUS IT_FLAG);                                          // 清除中断标志位
 uint8_t NRF24L01_R_RxNum(NRF24L01_Driver_t *drv, Reg_RX_PW RX_PW_Px);                                           // 读取接收通道接收字节数【静态载荷】
 uint8_t NRF24L01_GetDataPipe(NRF24L01_Driver_t *drv);                                                           // 获取数据来自哪个管道
+bool NRF24L01_Check_FIFO_Status(NRF24L01_Driver_t *drv, Reg_FIFO_STATUS FIFO_MASK);                             // 检查FIFO状态
 /*---------- 配 置 函 数 ----------*/
 void NRF24L01_EN_AutoACK(NRF24L01_Driver_t *drv, Reg_EN_AA EN_AA, NRF24L01_Status new_status);                // 使能自动应答
 void NRF24L01_EN_RxAddr(NRF24L01_Driver_t *drv, Reg_EN_RXADDR ERX, NRF24L01_Status new_status);               // 使能接收通道

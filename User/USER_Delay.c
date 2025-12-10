@@ -1,4 +1,5 @@
 #include "stm32f4xx.h"
+#include "Periph_Init.h"
 #include "USER_Delay.h"
 
 /**
@@ -9,10 +10,10 @@
  */
 void USER_Delay_us(uint32_t time_us)
 {
-    TIM_SetCounter(TIM6,0);
-    TIM_Cmd(TIM6,ENABLE);
-    while(TIM_GetCounter(TIM6) < time_us);
-    TIM_Cmd(TIM6,DISABLE);
+    TIM_SetCounter(Delay_func_USE_TIM,0);
+    TIM_Cmd(Delay_func_USE_TIM,ENABLE);
+    while(TIM_GetCounter(Delay_func_USE_TIM) < time_us);
+    TIM_Cmd(Delay_func_USE_TIM,DISABLE);
 }
 
 /**

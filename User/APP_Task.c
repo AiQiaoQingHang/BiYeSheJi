@@ -177,8 +177,7 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
         taskEXIT_CRITICAL();
 
         USER_NRF_ClearITFLAG(&NRF_DRV, RX_DR); // 清除中断标志位，恢复引脚电平
-        USER_NRF_R_RxFIFO(&NRF_DRV, &Rx_Buf);
-        USER_NRF_ClearFIFORx(&NRF_DRV);
+        USER_NRF_R_RxFIFO_LatestData(&NRF_DRV, &Rx_Buf);
         if ((Rx_Buf.Data[0] == NRF_DATA_HEAD) && (Rx_Buf.Data[NRF_DATA_SIZE_BYTE - 1] == NRF_DATA_END))
         {
             // 发送端直接定义结构体，再用8位指针与sizeof配合将结构体整体打包发送（包含填充字节），避免内存对齐问题，注意要小于32字节

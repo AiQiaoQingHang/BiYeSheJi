@@ -2,6 +2,7 @@
 #include "Drv_NRF24L01.h"
 #include "Drv_NRF24L01_define.h"
 #include <string.h>
+#include <stdbool.h>
 
 #if Debug_Enable
 uint8_t DRIVER_VOID_ERR = 0; // NRF24L01_Driver_t空指针标志位,调试启用空指针检查有用
@@ -286,6 +287,22 @@ void NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
     drv->NRF24L01_W_CS(HIGH);
     /*更新通道信息*/
     Rece->pipe = Pipe;
+}
+
+/********************************************************************
+ *简	介：读RXFIFO最新数据
+ *参	数：缓存区结构体
+ *返回值：无
+ *说	明：此函数用于读取RX
+ *注	意：缓存区大小要 >= 个数
+ *********************************************************************/
+void NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
+{
+    while( ! NRF24L01_Check_FIFO_Status(drv,RX_EMPTY)) // 为空返回true
+    {
+    NRF24L01_R_RxFIFO(drv,Rece);        
+    }
+
 }
 
 /********************************************************************
@@ -750,6 +767,19 @@ uint8_t NRF24L01_R_RxNum(NRF24L01_Driver_t *drv, Reg_RX_PW RX_PW_Px)
     else
         NRF24L01_ERR_PRINT(drv, "NRF24L01_R_RxNum Inval");
     return 0;
+}
+
+/********************************************************************
+ *简	介：检查FIFO状态
+ *参	数：掩码
+ *返 回 值：true代表被置位，false代表复位
+ *说	明：无
+ *********************************************************************/
+bool NRF24L01_Check_FIFO_Status(NRF24L01_Driver_t *drv, Reg_FIFO_STATUS FIFO_MASK)
+{
+    uint8_t FIFO_Status_Temp = 0;
+    FIFO_Status_Temp = NRF24L01_R_Reg(drv, NRF24L01_FIFO_STATUS);
+    return (FIFO_Status_Temp & FIFO_MASK) ? true : false;
 }
 
 /********************************************************************
