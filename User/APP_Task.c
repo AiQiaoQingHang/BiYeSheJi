@@ -61,7 +61,7 @@ TaskHandle_t ADC_Bat_TH = NULL;
  */
 static void Control_FreeRTOSTask(void *arg)
 {
-    NRF_RemoteCtrl_Data_t Remote_Ctrl_Buf = {0}; // 接收数据缓存区
+    static NRF_RemoteCtrl_Data_t Remote_Ctrl_Buf = {0}; // 接收数据缓存区
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);                                                                          // 等待任务通知，定时器中断里通知任务
@@ -92,7 +92,7 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
     {
         xLastWakeTime = xTaskGetTickCount();
         SEMA_TAKE_CHECK(xSemaphoreTake(ICM_DMA_FREE_BH, portMAX_DELAY), SEMA_TAKE_ERR_PROC_DEFAULT); // 等待ICM_DMA空闲
-        USER_ICM_DMA_UPDATA(SENSOR_DRV.ICM);                                                         // 中断里给予信号量
+        USER_ICM_DMA_UpData(SENSOR_DRV.ICM);                                                         // 中断里给予信号量
         if (xSemaphoreTake(ICM_DMA_FREE_BH, pdTICKS_TO_MS(3)) != pdTRUE)                             // 等待DMA搬运结束
         {
             // ICM_DMA超时
@@ -102,8 +102,8 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
             DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
             __icm_dma_timeout_err_proc();
         }
+        USER_AK_UpData(SENSOR_DRV.AK);                                                // 磁力计数据获取
         SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
-        __magnetometer_data_get();                                                    // 磁力计数据获取
         xTaskNotifyGive(SENSOR_DATA_PROC_TH);                                         // 通知任务
         vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);                   // 2ms执行一次
     }
@@ -116,46 +116,36 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
  */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
 {
-    ICM42688_Driver_t ICM_Drv_Buf = {0};
+    static ICM42688_Driver_t ICM_Drv_Buf = {0};
+    static AK09911C_Driver_t AK_Drv_Buf = {0};
     memcpy(&ICM_Drv_Buf, SENSOR_DRV.ICM, sizeof(ICM42688_Driver_t)); // 从一级传感器拷贝本地快照
+    memcpy(&AK_Drv_Buf, SENSOR_DRV.AK, sizeof(AK09911C_Driver_t));
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待传感器采集任务通知
 
-        taskENTER_CRITICAL();                    // 仅拷贝所需内容到本地快照，避免拷贝的开销
-        memcpy(&ICM_Drv_Buf.ICM_Value, &SENSOR_DRV.ICM->ICM_Value, sizeof(ICM42688_Value_t));
-        memcpy(&ICM_Drv_Buf.ICM_Para, &SENSOR_DRV.ICM->ICM_Para, sizeof(ICM42688_Para_t));
-        memcpy(&ICM_Drv_Buf.ICM_Data_Buf, &SENSOR_DRV.ICM->ICM_Data_Buf, ICM_DATA_BUF_SIZE * sizeof(uint8_t));
-#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
-        memcpy(&ICM_Drv_Buf.ICM_Dyna_Para, &SENSOR_DRV.ICM->ICM_Dyna_Para, sizeof(ICM42688_Dyna_Para_t));
-#endif
-        taskEXIT_CRITICAL();
+        vTaskSuspendAll();                               // 挂起调度器
+        Copy_ICM_CoreData(&ICM_Drv_Buf, SENSOR_DRV.ICM); // 拷贝ICM42688快照
+        Copy_AK_CoreData(&AK_Drv_Buf, SENSOR_DRV.AK);    // 拷贝AK09911C快照
+        xTaskResumeAll();                                // 解挂调度器
 
+        /* 数据处理 */
         BYTESWAP_ARRAY_16BIT(&ICM_Drv_Buf.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
         USER_ICM_ACCEL_GYRO_Fil(&ICM_Drv_Buf);                                    // 数据滤波
-        USER_ICM_Slove_Eular(&ICM_Drv_Buf);                                       // 解算欧拉角
+        USER_Slove_Eular(&ICM_Drv_Buf, &AK_Drv_Buf);                              // 解算欧拉角
 
-        /* 拆分临界区，若有高优先级则先执行高优先级 */
-        taskENTER_CRITICAL();
-        memcpy(&Sensor_Drv.ICM->ICM_Value, &ICM_Drv_Buf.ICM_Value, sizeof(ICM42688_Value_t)); // 将缓存区数据更新到源结构体，维护源结构体
-        memcpy(&Sensor_Drv.ICM->ICM_Para, &ICM_Drv_Buf.ICM_Para, sizeof(ICM42688_Para_t));
-#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
-        memcpy(&Sensor_Drv.ICM->ICM_Dyna_Para, &ICM_Drv_Buf.ICM_Dyna_Para, sizeof(ICM42688_Dyna_Para_t));
-#endif
-        taskEXIT_CRITICAL();
-
-        taskENTER_CRITICAL();
+        /* 维护源驱动实例 */
+        vTaskSuspendAll();                                     // 挂起调度器
+        ICM_Up_DrvBuf_To_SrcDrv(SENSOR_DRV.ICM, &ICM_Drv_Buf); // ICM42688维护【源结构体】
+        AK_Up_DrvBuf_To_SrcDrv(SENSOR_DRV.AK, &AK_Drv_Buf);    // AK09911C维护【源结构体】
         /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &ICM_Drv_Buf.ICM_Value.Pitch, sizeof(float));
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &ICM_Drv_Buf.ICM_Value.Roll, sizeof(float));
-        taskEXIT_CRITICAL();
-        
         /* 把欧拉角数据拷贝一份给PID控制使用 */
-        taskENTER_CRITICAL();
         Sensor_Eular_Data.Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
         Sensor_Eular_Data.Roll = ICM_Drv_Buf.ICM_Value.Roll;
         Sensor_Eular_Data.Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
-        taskEXIT_CRITICAL();
+        xTaskResumeAll(); // 解挂调度器
     }
 }
 
@@ -166,8 +156,8 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
  */
 static void NRF_Rece_FreeRTOSTask(void *arg)
 {
-    NRF24L01_Pack_t Rx_Buf = {0};                     // 接收数据缓存区
-    NRF_RemoteCtrl_Data_t Remote_Ctrl_Data_Buf = {0}; // 远程控制数据包缓存区
+    static NRF24L01_Pack_t Rx_Buf = {0};                     // 接收数据缓存区
+    static NRF_RemoteCtrl_Data_t Remote_Ctrl_Data_Buf = {0}; // 远程控制数据包缓存区
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，在外部中断中给与

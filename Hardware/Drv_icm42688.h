@@ -24,7 +24,7 @@
 #define ICM_ACCEL_DATA_OFFSET_16BIT (ICM_ACCEL_DATA_OFFSET_8BIT / 2) // 加速度计数据在驱动结构体内的数据数组偏移【单位：半字】
 #define ICM_GYRO_DATA_OFFSET_16BIT (ICM_GYRO_DATA_OFFSET_8BIT / 2)   // 陀螺仪数据在驱动结构体内的数据数组偏移【单位：半字】
 
-#define RAD_TO_ANGLE 57.2958f // 弧度转角度系数
+#define RAD_TO_DEG 57.2958f // 弧度转角度系数
 #define ICM_DATA_BUF_SIZE 14
 
 /* 错误检查 */
@@ -119,7 +119,7 @@ typedef struct
     float Dyna_Max_Accel_Ratio; // 最大加速度变化率率限制，当变化率为此值时，权重为Dyna_Alpha_Max
 #endif
     float Dyna_Alpha_Max; // 动态滤波系数最大值,此值越【大】，【高动态】下就越相信陀螺仪
-    float Dyna_Alpha_Min; // 动态滤波系数最小值，此值越【大】，【低动态】下就越相信加速度计
+    float Dyna_Alpha_Min; // 动态滤波系数最小值，此值越【小】，【低动态】下就越相信加速度计
 } ICM42688_Dyna_Para_t;
 #endif
 

@@ -193,6 +193,9 @@ virtualFolder:
         - path: ../Hardware/Drv_PID_Config.h
         - path: ../Hardware/Drv_NRF24L01_define.h
         - path: ../Hardware/Drv_icm42688_Config.h
+        - path: ../Hardware/Drv_AK09911C.c
+        - path: ../Hardware/Drv_AK09911C.h
+        - path: ../Hardware/Drv_AK09911C_define.h
       folders: []
 dependenceList: []
 outDir: build

@@ -2,7 +2,9 @@
 #define TASK_UESR_H
 
 #include "Drv_icm42688.h"
+#include "Drv_AK09911C.h"
 #include <stdint.h>
+#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
@@ -13,7 +15,6 @@ typedef struct
 } USER_Eular_Data_t;
 
 /***************** 待添加功能 *****************/
-#define __magnetometer_data_get() (void)0     // 磁力计数据获取
 #define __icm_dma_timeout_err_proc() (void)0  // 六轴DMA超时错误处理
 #define __nrf_rec_head_end_err_proc() (void)0 // 控制数据包帧头或帧尾错误处理
 #define __low_bat_voltage_proc() (void)0      // 电池电压过低处理
@@ -101,4 +102,65 @@ extern TaskHandle_t ADC_Bat_TH; // 电池电压采集任务句柄
 #define ADC_BAT_TH ADC_Bat_TH
 /***************** 对外函数 *****************/
 void USER_FreeRTOS_Init(void);
+/*******************************************/
+
+/**
+ * @brief 拷贝ICM核心数据 内联
+ * 
+ * @param Dst_Drv 目标驱动实例
+ * @param Src_Drv 源驱动实例
+ */
+static inline void Copy_ICM_CoreData(ICM42688_Driver_t *Dst_Drv, const ICM42688_Driver_t *Src_Drv)
+{
+    memcpy(&Dst_Drv->ICM_Value, &Src_Drv->ICM_Value, sizeof(ICM42688_Value_t));                  // 基本数据
+    memcpy(&Dst_Drv->ICM_Para, &Src_Drv->ICM_Para, sizeof(ICM42688_Para_t));                     // 滤波权重
+    memcpy(&Dst_Drv->ICM_Data_Buf, &Src_Drv->ICM_Data_Buf, ICM_DATA_BUF_SIZE * sizeof(uint8_t)); // 原始数据
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+    memcpy(&Dst_Drv->ICM_Dyna_Para, &Src_Drv->ICM_Dyna_Para, sizeof(ICM42688_Dyna_Para_t)); // 动态滤波参数
+#endif
+}
+
+/**
+ * @brief 维护ICM【源驱动实例】 内联
+ * 
+ * @param Src_Drv 源驱动实例
+ * @param Buf_Drv 缓存驱动实例
+ */
+static inline void ICM_Up_DrvBuf_To_SrcDrv(ICM42688_Driver_t *Src_Drv, const ICM42688_Driver_t *Buf_Drv)
+{
+    memcpy(&Src_Drv->ICM_Value, &Buf_Drv->ICM_Value, sizeof(ICM42688_Value_t)); // 将缓存区数据更新到源结构体，维护源结构体
+    memcpy(&Src_Drv->ICM_Para, &Buf_Drv->ICM_Para, sizeof(ICM42688_Para_t));
+#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
+    memcpy(&Src_Drv->ICM_Dyna_Para, &Buf_Drv->ICM_Dyna_Para, sizeof(ICM42688_Dyna_Para_t));
+#endif
+}
+
+/**
+ * @brief 拷贝AK核心数据 内联
+ * 
+ * @param Dst_Drv 目标驱动实例
+ * @param Src_Drv 源驱动实例
+ */
+static inline void Copy_AK_CoreData(AK09911C_Driver_t *Dst_Drv, const AK09911C_Driver_t *Src_Drv)
+{
+    memcpy(&Dst_Drv->AK_Data_Buf, &Src_Drv->AK_Data_Buf, AK_DATA_BUF_SIZE * sizeof(uint8_t)); // 原始数据
+    memcpy(&Dst_Drv->X_Sild, &Src_Drv->X_Sild, sizeof(Sild_Window_t));
+    memcpy(&Dst_Drv->Y_Sild, &Src_Drv->Y_Sild, sizeof(Sild_Window_t));
+    memcpy(&Dst_Drv->Z_Sild, &Src_Drv->Z_Sild, sizeof(Sild_Window_t));
+}
+
+/**
+ * @brief 维护【源驱动实例】 内联
+ * 
+ * @param Src_Drv 源驱动实例
+ * @param Buf_Drv 缓存驱动实例
+ */
+static inline void AK_Up_DrvBuf_To_SrcDrv(AK09911C_Driver_t *Src_Drv, const AK09911C_Driver_t *Buf_Drv)
+{
+    memcpy(&Src_Drv->X_Sild, &Buf_Drv->X_Sild, sizeof(Sild_Window_t));
+    memcpy(&Src_Drv->Y_Sild, &Buf_Drv->Y_Sild, sizeof(Sild_Window_t));
+    memcpy(&Src_Drv->Z_Sild, &Buf_Drv->Z_Sild, sizeof(Sild_Window_t));
+    memcpy(&Src_Drv->AK_Value,&Buf_Drv->AK_Value,sizeof(AK09911C_Value_t));
+}
+
 #endif

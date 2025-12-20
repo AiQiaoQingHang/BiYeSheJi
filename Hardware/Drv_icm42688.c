@@ -327,6 +327,7 @@ uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t 
  * @brief 解算欧拉角
  *
  * @param Driver 驱动结构体
+ * @note 【东北天坐标系】【绕 X 轴 俯仰角】【绕 Y 轴 翻滚角】【绕 Z 轴 偏航角】【机头为 Y 正方向】
  */
 void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
 {
@@ -340,8 +341,8 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     float G_Pitch = Driver->ICM_Value.Pitch + GYRO_Buf[0] * Driver->ICM_Para.Ts; // 陀螺仪俯仰角    X
     float G_Yaw = Driver->ICM_Value.Yaw + GYRO_Buf[2] * Driver->ICM_Para.Ts;     // 陀螺仪偏航角    Z
     /*计算【加速度计】欧拉角，重力方向为参考*/
-    float A_Pitch = (atan2(ACCEL_Buf[1], ACCEL_Buf[2]) * RAD_TO_ANGLE); // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
-    float A_Roll = (-atan2(ACCEL_Buf[0], ACCEL_Buf[2]) * RAD_TO_ANGLE); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
+    float A_Pitch = (atan2f(ACCEL_Buf[1], ACCEL_Buf[2]) * RAD_TO_DEG); // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
+    float A_Roll = (-atan2f(ACCEL_Buf[0], ACCEL_Buf[2]) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
     /*互补滤波*/
 #if BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE && BASE_STD_DEV_DYNA_MODE_ENABLE // 预编译防止同时开启
 #error "ERROR: BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE and BASE_STD_DEV_DYNA_MODE_ENABLE cannot both be Enable!"

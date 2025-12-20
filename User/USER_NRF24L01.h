@@ -41,8 +41,4 @@ static inline void USER_NRF_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01
     NRF24L01_R_RxFIFO_LatestData(drv,Rece);
 }
 
-static inline void USER_NRF_ClearFIFORx(NRF24L01_Driver_t *drv)
-{
-    NRF24L01_ClearFIFORx(drv);
-}
 #endif

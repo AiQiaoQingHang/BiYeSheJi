@@ -300,9 +300,8 @@ void NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
 {
     while( ! NRF24L01_Check_FIFO_Status(drv,RX_EMPTY)) // 为空返回true
     {
-    NRF24L01_R_RxFIFO(drv,Rece);        
+    NRF24L01_R_RxFIFO(drv,Rece);
     }
-
 }
 
 /********************************************************************
