@@ -17,47 +17,7 @@ static void AK_IIC_Err_CallBack(AK09911C_Driver_t *Drv);  // AK 错误处理
 static void USER_ICM_DMA_Start(void);                     // 启动DMA
 static void USER_ICM_Delay_ms(uint32_t Time_ms);          // 毫秒延迟
 
-//  ICM42688_Driver_t ICM_Drv = {
-//     .IIC_Generate_Start = IIC_GenerateStart,
-//     .IIC_Generate_Stop = IIC_GenerateStop,
-//     .IIC_Rece_Data = IIC_ReceData,
-//     .IIC_Send_Data = IIC_SendData,
-//     .IIC_Send_Dev_Addr = IIC_SendAddr,
-//     .Delay_ms = USER_ICM_Delay_ms,
-//     .Err_CallBack = ICM_IIC_Err_CallBack,
-//     .DMA_Start = USER_ICM_DMA_Start,
-//     .ICM_Para.ACCEL_Alone_Fil = 0.8f,
-//     .ICM_Para.Fil_Power = 0.5f,
-//     .ICM_Para.GYRO_Alone_Fil = 0.8f,
-//     .ICM_Para.Ts = 0.005f,
-//     .ICM_Value = 0,
-//     .Dev_Addr = ICM_Addr,
-// #if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1)
-//     .ICM_Dyna_Para.Dyna_DeadZone_Ratio = 0.03f,
-//     .ICM_Dyna_Para.Dyna_Alpha_Max = 0.8f,
-//     .ICM_Dyna_Para.Dyna_Alpha_Min = 0.5f,
-//     .ICM_Dyna_Para.Dyna_Static_Mag_Ref = 8192.0f,
-//     .ICM_Dyna_Para.Dyna_Max_Accel_Ratio = 0.4f,
-// #endif
-// #if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_STD_DEV_DYNA_MODE_ENABLE == 1)
-//     .ICM_Dyna_Para.Dyna_Alpha_Max = 0.95f,
-//     .ICM_Dyna_Para.Dyna_Alpha_Min = 0.6f,
-//     .ICM_Dyna_Para.Oldest_Index = 0,
-//     .ICM_Dyna_Para.Std_Dev_Max = 2000.0f,
-//     .ICM_Dyna_Para.Std_Dev_Min = 100.0f
-// #endif
-// }; // 二级传感器
 
-//  AK09911C_Driver_t AK_Drv = {
-//     .IIC_Generate_Start = IIC_GenerateStart,
-//     .IIC_Generate_Stop = IIC_GenerateStop,
-//     .IIC_Rece_Data = IIC_ReceData,
-//     .IIC_Send_Data = IIC_SendData,
-//     .IIC_Send_Dev_Addr = IIC_SendAddr,
-//     .Delay_ms = USER_ICM_Delay_ms,
-//     .Err_CallBack = AK_IIC_Err_CallBack,
-//     .Dev_Addr = AK_Addr,
-// }; // 二级传感器
 AK09911C_Driver_t AK_Drv = {0};
 ICM42688_Driver_t ICM_Drv = {0};
 Sensor_Drive_t Sensor_Drv = {0}; // 顶层传感器
@@ -105,11 +65,11 @@ void USER_Sensor_Init(void)
     AK_Drv.Err_CallBack = AK_IIC_Err_CallBack;
     AK_Drv.Dev_Addr = AK_Addr;
 
-    SENSOR_DRV.ICM = &ICM_Drv;
-    SENSOR_DRV.AK = &AK_Drv;
+    Sensor_Drv.ICM = &ICM_Drv;
+    Sensor_Drv.AK = &AK_Drv;
     ICM_DMA_Init(); // DMA地址需在一级传感器内地址有效才能确保绑定地址成功
-    icm42688_Default_Init(SENSOR_DRV.ICM);
-    AK09911C_Default_Init(SENSOR_DRV.AK, Con_4_Mode);
+    icm42688_Default_Init(Sensor_Drv.ICM);
+    AK09911C_Default_Init(Sensor_Drv.AK, Con_4_Mode);
 }
 
 /**

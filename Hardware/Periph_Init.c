@@ -1,14 +1,17 @@
 #include "Periph_Init.h"
 #include "stm32f4xx.h"
 #include "USER_Sensor.h"
+#include "USER_ESP_USART.h"
 
-static void All_Clock_Init(void);
-static void ICM_Hardware_Init(void);
-static void NRF_Hardware_Init(void);
-static void PWM_Hardware_Init(void);
-static void PID_Eular_Hardware_Init(void);
-static void Delay_Func_Hardware_Init(void);
-static void ADC_Bat_Init(void);
+static void All_Clock_Init(void);                 // 开时钟
+static void ICM_Hardware_Init(void);              // ICM外设初始化
+static void NRF_Hardware_Init(void);              // NRF外设初始化
+static void PWM_Hardware_Init(void);              // PWM外设初始化
+static void PID_Eular_Hardware_Init(void);        // PID计算外设初始化
+static void Delay_Func_Hardware_Init(void);       // 延时函数外设初始化
+static void ADC_Bat_Init(void);                   // 电池电压采集外设初始化
+static void UART1_DMA_Init(void);                 // ESP32S3串口DMA初始化
+static void ESP32S3_UART_Init(uint32_t BaudRate); // ESP32S3通信串口外设初始化
 
 /**
  * @brief MCU外设初始化
@@ -24,6 +27,7 @@ void MCU_Hardware_Init(void)
     ADC_Bat_Init();
     PID_Eular_Hardware_Init();
     Delay_Func_Hardware_Init();
+    ESP32S3_UART_Init(9600);
 }
 
 /**
@@ -33,19 +37,24 @@ void MCU_Hardware_Init(void)
 static void All_Clock_Init(void)
 {
     /* GPIO时钟 */
-    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA, ENABLE); // PWM
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA, ENABLE); // PWM、ESP32UART
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOB, ENABLE); // 六轴GPIO,NRF GPIO
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC, ENABLE); // ADC_Bat
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOE, ENABLE); // NRF GPIO,
     /* 外设时钟 */
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE);   // 六轴IIC
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM6, ENABLE);   // 延迟函数定时器
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM7, ENABLE);   // PID,解算欧拉角定时器
-    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA1, ENABLE);   // DMA1,六轴
+    /* APB1 */
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE); // 六轴IIC
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM6, ENABLE); // 延迟函数定时器
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM7, ENABLE); // PID,解算欧拉角定时器
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE); // PWM
+    /* AHB1 */
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA1, ENABLE); // DMA1,六轴
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA2, ENABLE); // DMA2,USART1
+    /* APB2 */
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_SPI1, ENABLE);   // NRF
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE); // NRF
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);   // PWM
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_ADC1, ENABLE);   // ADC_Bat
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_USART1, ENABLE); // ESP32UART
 }
 
 /**
@@ -166,7 +175,7 @@ static void NRF_Hardware_Init(void)
  */
 void ICM_DMA_Init()
 {
-    /* DMA1_Channel_1  Stream0*/
+    /* DMA1_Channel_1  Stream0 */
     DMA_InitTypeDef ICM_DMA_Initstruct =
         {
             .DMA_BufferSize = ICM_DATA_SIZE,
@@ -177,7 +186,7 @@ void ICM_DMA_Init()
             .DMA_FIFOMode = DMA_FIFOMode_Disable,
             .DMA_FIFOThreshold = DMA_FIFOThreshold_HalfFull,
 
-            .DMA_Memory0BaseAddr = (uint32_t)&SENSOR_DRV.ICM->ICM_Data_Buf,
+            .DMA_Memory0BaseAddr = (uint32_t)&Sensor_Drv.ICM->ICM_Data_Buf,
             .DMA_MemoryDataSize = DMA_MemoryDataSize_Byte,
             .DMA_MemoryInc = DMA_MemoryInc_Enable,
 
@@ -271,6 +280,10 @@ static void PID_Eular_Hardware_Init(void)
     NVIC_Init(&PID_Eular_NVIC_Initstruct);
 }
 
+/**
+ * @brief 延迟函数外设初始化
+ *
+ */
 static void Delay_Func_Hardware_Init(void)
 {
     TIM_TimeBaseInitTypeDef Delay_func_TIM_Initstruct = {
@@ -283,6 +296,10 @@ static void Delay_Func_Hardware_Init(void)
     TIM_Cmd(Delay_func_USE_TIM, DISABLE);
 }
 
+/**
+ * @brief 电池电压采集外设初始化
+ *
+ */
 static void ADC_Bat_Init(void)
 {
     // PC4-ADC_IN14
@@ -319,4 +336,119 @@ static void ADC_Bat_Init(void)
     };
     NVIC_Init(&ADC_Bat_NVIC_Initstruct);
     ADC_Cmd(ADC_BAT_USE_ADC, ENABLE);
+}
+
+/**
+ * @brief ESP32S3通信串口外设初始化
+ *
+ * @param BaudRate 波特率
+ */
+static void ESP32S3_UART_Init(uint32_t BaudRate)
+{
+    // PA9-Tx
+    GPIO_InitTypeDef TX_GPIO_InitStructure = {
+        .GPIO_Mode = GPIO_Mode_AF,
+        .GPIO_OType = GPIO_OType_PP,
+        .GPIO_Speed = GPIO_Speed_50MHz,
+        .GPIO_PuPd = GPIO_PuPd_UP,
+        .GPIO_Pin = GPIO_Pin_9,
+    };
+    GPIO_Init(GPIOA, &TX_GPIO_InitStructure);
+    // PA10-Rx
+    GPIO_InitTypeDef RX_GPIO_InitStructure = {
+        .GPIO_Mode = GPIO_Mode_AF,
+        .GPIO_PuPd = GPIO_PuPd_UP,
+        .GPIO_Pin = GPIO_Pin_10,
+    };
+    GPIO_Init(GPIOA, &RX_GPIO_InitStructure);
+
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource9, GPIO_AF_USART1);
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource10, GPIO_AF_USART1);
+
+    // 配置串口参数
+    USART_InitTypeDef USART_InitStructure = {
+        .USART_BaudRate = BaudRate,                                  // 波特率
+        .USART_WordLength = USART_WordLength_8b,                     // 8位数据
+        .USART_StopBits = USART_StopBits_1,                          // 1位停止位
+        .USART_Parity = USART_Parity_No,                             // 无奇偶校验
+        .USART_HardwareFlowControl = USART_HardwareFlowControl_None, // 无硬件流控
+        .USART_Mode = USART_Mode_Rx | USART_Mode_Tx,                 // 收发模式
+    };
+    USART_Init(ESP_USE_USART, &USART_InitStructure);
+    USART_ITConfig(ESP_USE_USART, USART_IT_IDLE, ENABLE);
+    USART_DMACmd(ESP_USE_USART, USART_DMAReq_Rx, ENABLE);
+    USART_DMACmd(ESP_USE_USART, USART_DMAReq_Tx, ENABLE);
+    NVIC_InitTypeDef USART_NVIV_Initstruct = {
+        .NVIC_IRQChannel = USART1_IRQn,
+        .NVIC_IRQChannelCmd = ENABLE,
+        .NVIC_IRQChannelPreemptionPriority = IRQ_PRIORITY_UART1,
+        .NVIC_IRQChannelSubPriority = 0,
+    };
+    NVIC_Init(&USART_NVIV_Initstruct);
+    (void)USART1->SR;
+    (void)USART1->DR;
+    USART_ClearITPendingBit(USART1, USART_IT_IDLE);
+    USART_Cmd(ESP_USE_USART, ENABLE);
+    UART1_DMA_Init();
+}
+
+void UART1_DMA_Init(void)
+{
+    /* DMA2_Channel_4_Stream2（Rx） */
+    DMA_InitTypeDef USART1Rx_DMA_Initstruct = {
+        .DMA_BufferSize = ESP_USART_RXDMA_COUNT,
+        .DMA_Channel = DMA_Channel_4,
+        .DMA_DIR = DMA_DIR_PeripheralToMemory,
+        .DMA_Mode = DMA_Mode_Circular,
+
+        .DMA_FIFOMode = DMA_FIFOMode_Disable,
+        .DMA_FIFOThreshold = DMA_FIFOThreshold_HalfFull,
+
+        .DMA_Memory0BaseAddr = (uint32_t)USART1_Handle.Rx_Buf[USART1_Handle.Rx_Index],
+        .DMA_MemoryDataSize = DMA_MemoryDataSize_Byte,
+        .DMA_MemoryInc = DMA_MemoryInc_Enable,
+
+        .DMA_PeripheralBaseAddr = (uint32_t)&USART1->DR,
+        .DMA_PeripheralDataSize = DMA_PeripheralDataSize_Byte,
+        .DMA_PeripheralInc = DMA_PeripheralInc_Disable,
+
+        .DMA_Priority = DMA_Priority_VeryHigh,
+        .DMA_MemoryBurst = DMA_MemoryBurst_Single,
+        .DMA_PeripheralBurst = DMA_PeripheralBurst_Single,
+    };
+    DMA_Init(ESP_USART_RXDMA_USE, &USART1Rx_DMA_Initstruct);
+    DMA_Cmd(ESP_USART_RXDMA_USE, ENABLE);
+
+    /* DMA2_Channel_4_Stream7（Tx） */
+    DMA_InitTypeDef USART1Tx_DMA_Initstruct = {
+        .DMA_BufferSize = 0,
+        .DMA_Channel = DMA_Channel_4,
+        .DMA_DIR = DMA_DIR_MemoryToPeripheral,
+        .DMA_Mode = DMA_Mode_Normal,
+
+        .DMA_FIFOMode = DMA_FIFOMode_Disable,
+        .DMA_FIFOThreshold = DMA_FIFOThreshold_HalfFull,
+
+        .DMA_Memory0BaseAddr = (uint32_t)0,
+        .DMA_MemoryDataSize = DMA_MemoryDataSize_Byte,
+        .DMA_MemoryInc = DMA_MemoryInc_Enable,
+
+        .DMA_PeripheralBaseAddr = (uint32_t)&USART1->DR,
+        .DMA_PeripheralDataSize = DMA_PeripheralDataSize_Byte,
+        .DMA_PeripheralInc = DMA_PeripheralInc_Disable,
+
+        .DMA_Priority = DMA_Priority_VeryHigh,
+        .DMA_MemoryBurst = DMA_MemoryBurst_Single,
+        .DMA_PeripheralBurst = DMA_PeripheralBurst_Single,
+    };
+    DMA_Init(ESP_USART_TXDMA_USE, &USART1Tx_DMA_Initstruct);
+    DMA_ITConfig(ESP_USART_TXDMA_USE, DMA_IT_TC, ENABLE);
+    NVIC_InitTypeDef DMA_NVIV_Initstruct = {
+        .NVIC_IRQChannel = DMA2_Stream7_IRQn,
+        .NVIC_IRQChannelCmd = ENABLE,
+        .NVIC_IRQChannelPreemptionPriority = IRQ_PRIORITY_UART1,
+        .NVIC_IRQChannelSubPriority = 0,
+    };
+    NVIC_Init(&DMA_NVIV_Initstruct);
+    DMA_Cmd(ESP_USART_TXDMA_USE, DISABLE);
 }

@@ -22,7 +22,7 @@ typedef struct
 #define AK_DATA_SIZE AK_DATA_BUF_SIZE
 
 extern Sensor_Drive_t Sensor_Drv;
-#define SENSOR_DRV Sensor_Drv
+
 /***************** 对外函数 *****************/
 void USER_Sensor_Init(void); // 初始化传感器
 /*******************************************/

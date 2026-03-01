@@ -3,12 +3,11 @@
 #include <string.h>
 #include "Drv_icm42688.h"
 
-/********************************************************************
- *简	介：icm42688初始化
- *参	数：无
- *返回值：无
- *说	明：使用时调用
- *********************************************************************/
+/**
+ * @brief ICM默认初始化
+ *
+ * @param Driver 驱动结构体
+ */
 void icm42688_Default_Init(ICM42688_Driver_t *Driver)
 {
     /*icm42688初始化*/
@@ -294,6 +293,7 @@ bool icm42688_DMA_UPData(ICM42688_Driver_t *Driver)
  * @param Driver 驱动结构体
  * @param num_samples 采样次数
  * @param Delay_time_ms 采样间隔
+ * @return 实际采样数
  */
 uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t Delay_time_ms)
 {
@@ -398,3 +398,68 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     Driver->ICM_Value.Yaw = G_Yaw;
     // printf("%f,%f\r\n",Driver->ICM_Value.Pitch,Driver->ICM_Para.Fil_Power);
 }
+
+// void Quaternion_Slove_Eular(Quaternion_t *Quat, float Half_T,
+//                                    float Ax, float Ay, float Az,
+//                                    float Gx, float Gy, float Gz,
+//                                    float *Roll_Buf, float *Pitch_Buf, float *Yaw_Buf)
+// {
+//     float norm;                         // 归一化
+//     float Theor_Vx, Theor_Vy, Theor_Vz; // 理论加速度重力向量
+//     float Err_Vx, Err_Vy, Err_Vz;       // 误差向量
+//     /* 加速度计数据归一化 */
+//     norm = THREE_AXIS_VECTOR_SUM(Ax, Ay, Az);
+//     // norm = sqrtf(ax * ax + ay * ay + az * az);
+//     // if (norm < 1e-6)
+//     //     return;
+//     Ax /= norm;
+//     Ay /= norm;
+//     Az /= norm;
+//     /* 计算理论重力向量 */
+//     Theor_Vx = 2.0f * (Quat->Q2 * Quat->Q4 - Quat->Q1 * Quat->Q3);
+//     Theor_Vy = 2.0f * (Quat->Q1 * Quat->Q2 + Quat->Q3 * Quat->Q4);
+//     Theor_Vz = Quat->Q1 * Quat->Q1 - Quat->Q2 * Quat->Q2 - Quat->Q3 * Quat->Q3 + Quat->Q4 * Quat->Q4;
+//     /* 叉乘得到误差向量 */
+//     Err_Vx = Ay * Theor_Vz - Az * Theor_Vy;
+//     Err_Vy = Az * Theor_Vx - Ax * Theor_Vz;
+//     Err_Vz = Ax * Theor_Vy - Ay * Theor_Vx;
+//     // 若实际测试中仍有方向错误，可替换为：
+//     // Err_Vx = az * vy - ay * vz;
+//     // Err_Vy = ax * vz - az * vx;
+//     // Err_Vz = ay * vx - ax * vy;
+//     /* PI控制器修正 */
+//     Quat->Err_Vx_Int += Err_Vx * Quat->Ki;
+//     Quat->Err_Vy_Int += Err_Vy * Quat->Ki;
+//     Quat->Err_Vz_Int += Err_Vz * Quat->Ki;
+//     /* PI控制器积分限幅 */
+//     Quat->Err_Vx_Int = fminf(fmaxf(Quat->Err_Vx_Int, -1.0f), 1.0f);
+//     Quat->Err_Vy_Int = fminf(fmaxf(Quat->Err_Vy_Int, -1.0f), 1.0f);
+//     Quat->Err_Vz_Int = fminf(fmaxf(Quat->Err_Vz_Int, -1.0f), 1.0f);
+//     /* 将修正量叠加到PI控制器输入 */
+//     Gx += Quat->Kp * Err_Vx + Quat->Err_Vx_Int;
+//     Gy += Quat->Kp * Err_Vy + Quat->Err_Vy_Int;
+//     Gz += Quat->Kp * Err_Vz + Quat->Err_Vz_Int;
+//     /*一阶龙格-库塔法更新四元数 */
+//     Quat->Q1 += (-Quat->Q2 * Gx - Quat->Q3 * Gy - Quat->Q4 * Gz) * Half_T;
+//     Quat->Q2 += (Quat->Q1 * Gx + Quat->Q3 * Gz - Quat->Q4 * Gy) * Half_T;
+//     Quat->Q3 += (Quat->Q1 * Gy - Quat->Q2 * Gz + Quat->Q4 * Gx) * Half_T;
+//     Quat->Q4 += (Quat->Q1 * Gz + Quat->Q2 * Gy - Quat->Q3 * Gx) * Half_T;
+//     /* 四元数归一化 */
+//     norm = sqrtf(Quat->Q1 * Quat->Q1 + Quat->Q2 * Quat->Q2 + Quat->Q3 * Quat->Q3 + Quat->Q4 * Quat->Q4);
+//     // if (norm < 1e-6)
+//     //     return;
+//     Quat->Q1 /= norm;
+//     Quat->Q2 /= norm;
+//     Quat->Q3 /= norm;
+//     Quat->Q4 /= norm;
+//     /* 四元数转欧拉角Z-Y-X */
+//     // 旋转次序不一样公式不一样
+//     // 横滚角（Roll）：X轴旋转
+//     *Roll_Buf = atan2f(2.0f * (Quat->Q1 * Quat->Q2 + Quat->Q3 * Quat->Q4), 1.0f - 2.0f * (Quat->Q2 * Quat->Q2 + Quat->Q3 * Quat->Q3));
+//     // 俯仰角（Pitch）：Y轴旋转（限幅asinf输入，避免NaN）
+//     float pitch_val = 2.0f * (Quat->Q1 * Quat->Q3 - Quat->Q4 * Quat->Q2);
+//     pitch_val = fminf(fmaxf(pitch_val, -0.99f), 0.99f); // asin输入范围为(-1,1)
+//     *Pitch_Buf = asinf(pitch_val);
+//     // 偏航角（Yaw）：Z轴旋转
+//     *Yaw_Buf = atan2f(2.0f * (Quat->Q1 * Quat->Q4 + Quat->Q2 * Quat->Q3), 1.0f - 2.0f * (Quat->Q3 * Quat->Q3 + Quat->Q4 * Quat->Q4));
+// }

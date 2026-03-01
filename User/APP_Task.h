@@ -66,40 +66,33 @@ typedef struct
     } while (0)
 /***************** 控制任务 *****************/
 #define TASK_PRIORITY_CONTROL (configMAX_PRIORITIES - 1)
-
-extern TaskHandle_t Control_TH; // ICM传感器任务句柄
-#define CONTROL_TH Control_TH
-
+extern TaskHandle_t Control_TH; // 控制任务句柄
 extern QueueHandle_t ICM_DMA_Free_BH; // ICM传感器【DMA空闲】二值信号量句柄
-#define ICM_DMA_FREE_BH ICM_DMA_Free_BH
 
 /************** NRF数据接收任务 **************/
 #define TASK_PRIORITY_NRF_Rece (configMAX_PRIORITIES - 2)
-
 extern TaskHandle_t NRF_Rece_TH; // NRF任务句柄
-#define NRF_RECE_TH NRF_Rece_TH
-
 extern QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
-#define REMOTE_CTRL_DATA_QH Remote_Ctrl_Data_QH
+
 /************* 传感器数据采集任务 *************/
 #define TASK_PRIORITY_SENSOR_COLLECTION (configMAX_PRIORITIES - 3)
-
 #define TS_SENSOR_COLLECTION_TASK pdMS_TO_TICKS(2) // 任务执行间隔，采样间隔
 
-extern TaskHandle_t Sensor_Collection_TH; // 传感器数据采集任务句柄
-#define SENSOR_COLLECTION_TH Sensor_Collection_TH
 /************* 传感器数据处理任务 *************/
 #define TASK_PRIORITY_SENSOR_DATA_PROC (configMAX_PRIORITIES - 3)
 
-extern TaskHandle_t Sensor_Data_Proc_TH; // 传感器数据处理任务句柄
-#define SENSOR_DATA_PROC_TH Sensor_Data_Proc_TH
 /************** 电池电压采集任务 **************/
 #define TASK_PRIORITY_ADC_BAT (configMAX_PRIORITIES - 5)
-
 #define TS_ADC_BAT_TASK pdMS_TO_TICKS(200) // 任务执行间隔，采样间隔
-
 extern TaskHandle_t ADC_Bat_TH; // 电池电压采集任务句柄
-#define ADC_BAT_TH ADC_Bat_TH
+
+/************** ESP串口数据接收处理任务 **************/
+#define TASK_PRIORITY_ESP_USARTRX (configMAX_PRIORITIES - 4)
+extern QueueHandle_t ESP_UsartRx_Msg_QH;
+
+/************** ESP串口数据发送处理任务 **************/
+#define TASK_PRIORITY_ESP_USARTTX (configMAX_PRIORITIES - 5)
+
 /***************** 对外函数 *****************/
 void USER_FreeRTOS_Init(void);
 /*******************************************/

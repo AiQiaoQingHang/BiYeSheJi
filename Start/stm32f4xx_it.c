@@ -33,6 +33,7 @@
 #include "APP_Task.h"
 #include "USER_NRF24L01.h"
 #include "USER_Sensor.h"
+#include "USER_ESP_USART.h"
 /** @addtogroup Template_Project
  * @{
  */
@@ -182,47 +183,87 @@ void DMA1_Stream0_IRQHandler(void)
     DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
     /* FreeRTOS信号量 */
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xSemaphoreGiveFromISR(ICM_DMA_FREE_BH, &xHigherPriorityTaskWoken); // 给予信号量
-    portYIELD_FROM_ISR(xHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换
+    xSemaphoreGiveFromISR(ICM_DMA_Free_BH, &xHigherPriorityTaskWoken); // 给予信号量
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);                      // 判断需不需要触发一次任务切换
   }
 }
 
 /***************** NRF接收数据中断 *****************/
 void EXTI4_IRQHandler(void)
 {
-  if(EXTI_GetITStatus(EXTI_Line4) != RESET)
+  if (EXTI_GetITStatus(EXTI_Line4) != RESET)
   {
     EXTI_ClearITPendingBit(EXTI_Line4);
     /* FreeRTOS任务通知 */
     BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
-    vTaskNotifyGiveFromISR(NRF_RECE_TH,&pxHigherPriorityTaskWoken);  // 通知任务
-    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换
+    vTaskNotifyGiveFromISR(NRF_Rece_TH, &pxHigherPriorityTaskWoken); // 通知任务
+    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken);                   // 判断需不需要触发一次任务切换
   }
 }
 
 /***************** PID与解算欧拉角定时器中断 *****************/
 void TIM7_IRQHandler(void)
 {
-  if(TIM_GetITStatus(PID_Eular_USE_TIM,TIM_IT_Update) != RESET)
+  if (TIM_GetITStatus(PID_Eular_USE_TIM, TIM_IT_Update) != RESET)
   {
-    TIM_ClearITPendingBit(PID_Eular_USE_TIM,TIM_IT_Update);
+    TIM_ClearITPendingBit(PID_Eular_USE_TIM, TIM_IT_Update);
     /* FreeRTOS任务通知 */
     BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
-    vTaskNotifyGiveFromISR(CONTROL_TH,&pxHigherPriorityTaskWoken);  // 通知任务
-    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换    
+    vTaskNotifyGiveFromISR(Control_TH, &pxHigherPriorityTaskWoken); // 通知任务
+    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken);                  // 判断需不需要触发一次任务切换
   }
 }
 
 /****************** 电池电压ADC采集完成中断 ******************/
 void ADC_IRQHandler(void)
 {
-  if(ADC_GetITStatus(ADC_BAT_USE_ADC,ADC_IT_EOC) != RESET)
+  if (ADC_GetITStatus(ADC_BAT_USE_ADC, ADC_IT_EOC) != RESET)
   {
-    ADC_ClearITPendingBit(ADC_BAT_USE_ADC,ADC_IT_EOC);
+    ADC_ClearITPendingBit(ADC_BAT_USE_ADC, ADC_IT_EOC);
     /* FreeRTOS任务通知 */
     BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
-    vTaskNotifyGiveFromISR(ADC_BAT_TH,&pxHigherPriorityTaskWoken);  // 通知任务
-    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken); // 判断需不需要触发一次任务切换
+    vTaskNotifyGiveFromISR(ADC_Bat_TH, &pxHigherPriorityTaskWoken); // 通知任务
+    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken);                  // 判断需不需要触发一次任务切换
+  }
+}
 
+/****************** USART1空闲中断 ******************/
+void USART1_IRQHandler(void)
+{
+
+  if (USART_GetITStatus(ESP_USE_USART, USART_IT_IDLE) != RESET)
+  {
+    /* 清除中断标志位 */
+    USART_ClearITPendingBit(ESP_USE_USART, USART_IT_IDLE);
+    (void)ESP_USE_USART->SR;
+    (void)ESP_USE_USART->DR;
+    /* 关DMA */
+    DMA_Cmd(ESP_USART_RXDMA_USE, DISABLE);
+    /* 填充队列 */
+    USART_QMsg_t Msg = {0};
+    Hal_USART_RxProcISR(&USART1_Handle,
+                     ESP_USART_RXDMA_COUNT - DMA_GetCurrDataCounter(ESP_USART_RXDMA_USE),
+                     &Msg);
+    /* 重新配置DMA */
+    ESP_USART_RXDMA_USE->M0AR = (uint32_t)USART1_Handle.Rx_Buf[USART1_Handle.Rx_Index];
+    DMA_SetCurrDataCounter(ESP_USART_RXDMA_USE, ESP_USART_RXDMA_COUNT);
+    DMA_Cmd(ESP_USART_RXDMA_USE, ENABLE);
+    /* 发送消息到队列 */
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xQueueSendFromISR(ESP_UsartRx_Msg_QH, &Msg, &xHigherPriorityTaskWoken);
+    /* 触发上下文切换 */
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+  }
+}
+
+volatile uint8_t Cnt = 0;
+/****************** DMA2中断 ******************/
+void DMA2_Stream7_IRQHandler(void)
+{
+  if (DMA_GetITStatus(ESP_USART_TXDMA_USE, DMA_IT_TCIF7) != RESET)
+  {
+    Cnt++;
+    DMA_ClearITPendingBit(ESP_USART_TXDMA_USE, DMA_IT_TCIF7);
+    Hal_USART_TxProcISR(&USART1_Handle);
   }
 }

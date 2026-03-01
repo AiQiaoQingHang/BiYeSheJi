@@ -45,6 +45,8 @@ virtualFolder:
         - path: ../User/USER_NRF24L01.h
         - path: ../User/USER_Sensor.c
         - path: ../User/USER_Sensor.h
+        - path: ../User/USER_ESP_USART.c
+        - path: ../User/USER_ESP_USART.h
       folders: []
     - name: Lib
       files: []
@@ -196,6 +198,8 @@ virtualFolder:
         - path: ../Hardware/Drv_AK09911C.c
         - path: ../Hardware/Drv_AK09911C.h
         - path: ../Hardware/Drv_AK09911C_define.h
+        - path: ../Hardware/Drv_USART.c
+        - path: ../Hardware/Drv_USART.h
       folders: []
 dependenceList: []
 outDir: build

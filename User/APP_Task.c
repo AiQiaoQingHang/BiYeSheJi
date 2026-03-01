@@ -6,13 +6,14 @@
 #include "task.h"
 #include "event_groups.h"
 /* 个人库函数 */
-#include "USER_Sensor.h"
-#include "Periph_Init.h"
-#include "USER_Delay.h"
 #include "APP_Task.h"
+#include "Periph_Init.h"
+#include "USER_Sensor.h"
+#include "USER_Delay.h"
 #include "USER_NRF24L01.h"
 #include "USER_Motor.h"
 #include "USER_ADC.h"
+#include "USER_ESP_USART.h"
 
 /**
  * FreeRTOS句柄说明
@@ -35,23 +36,31 @@ QueueHandle_t ICM_DMA_Free_BH = NULL; // ICM42688的【DMA空闲】二值信号�
 
 /* Sensor_Collection_FreeRTOSTask */
 static void Sensor_Collection_FreeRTOSTask(void *arg);
-TaskHandle_t Sensor_Collection_TH = NULL; // 传感器数据采集任务句柄
+static TaskHandle_t Sensor_Collection_TH = NULL; // 传感器数据采集任务句柄
 
 /* Sensor_Data_Proc_FreeRTOSTask */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg);
-TaskHandle_t Sensor_Data_Proc_TH = NULL;          // 传感器数据处理任务句柄
+static TaskHandle_t Sensor_Data_Proc_TH = NULL;   // 传感器数据处理任务句柄
 static USER_Eular_Data_t Sensor_Eular_Data = {0}; // 传感器欧拉角数据
 
 /* NRF_Rece_FreeRTOSTask */
 static void NRF_Rece_FreeRTOSTask(void *arg);
 static uint8_t Ack_Payload_Buf[ACK_PAYLOAD_DATA_SIZE] = {0}; // Ack附带载荷缓存区   【float 4字节Pitch】【float 4字节Roll】【float 4字节电池电压】
 TaskHandle_t NRF_Rece_TH = NULL;                             // NRF任务句柄
-QueueHandle_t Remote_Ctrl_Data_QH = NULL;                    // 遥控器控制数据队列
+static QueueHandle_t Remote_Ctrl_Data_QH = NULL;             // 遥控器控制数据队列
 
 /* ADC_Bat_FreeRTOSTask */
 static void ADC_Bat_FreeRTOSTask(void *arg);
 TaskHandle_t ADC_Bat_TH = NULL;
 
+/* ESP_USARTRx_FreeRTOSTask */
+static void ESP_USARTRx_FreeRTOSTask(void *arg);
+static TaskHandle_t ESP_UsartRx_TH = NULL;
+QueueHandle_t ESP_UsartRx_Msg_QH = NULL;
+
+/* ESP_USARTTx_FreeRTOSTask */
+static void ESP_USARTTx_FreeRTOSTask(void *arg);
+static TaskHandle_t ESP_UsartTx_TH = NULL;
 /* */
 
 /**
@@ -65,7 +74,7 @@ static void Control_FreeRTOSTask(void *arg)
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);                                                                          // 等待任务通知，定时器中断里通知任务
-        QUEUE_REC_CHECK(xQueuePeek(REMOTE_CTRL_DATA_QH, &Remote_Ctrl_Buf, pdMS_TO_TICKS(0)), QUEUE_REC_ERR_PROC_DEFAULT); // 获取远程控制数据包
+        QUEUE_REC_CHECK(xQueuePeek(Remote_Ctrl_Data_QH, &Remote_Ctrl_Buf, pdMS_TO_TICKS(0)), QUEUE_REC_ERR_PROC_DEFAULT); // 获取远程控制数据包
         /* PID计算 */
         float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Sensor_Eular_Data.Pitch,
                                                                       USER_P_ANGLE_PID_Compute(Sensor_Eular_Data.Pitch, (float)Remote_Ctrl_Buf.Pitch));
@@ -91,9 +100,9 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
     while (1)
     {
         xLastWakeTime = xTaskGetTickCount();
-        SEMA_TAKE_CHECK(xSemaphoreTake(ICM_DMA_FREE_BH, portMAX_DELAY), SEMA_TAKE_ERR_PROC_DEFAULT); // 等待ICM_DMA空闲
-        USER_ICM_DMA_UpData(SENSOR_DRV.ICM);                                                         // 中断里给予信号量
-        if (xSemaphoreTake(ICM_DMA_FREE_BH, pdTICKS_TO_MS(3)) != pdTRUE)                             // 等待DMA搬运结束
+        SEMA_TAKE_CHECK(xSemaphoreTake(ICM_DMA_Free_BH, portMAX_DELAY), SEMA_TAKE_ERR_PROC_DEFAULT); // 等待ICM_DMA空闲
+        USER_ICM_DMA_UpData(Sensor_Drv.ICM);                                                         // 中断里给予信号量
+        if (xSemaphoreTake(ICM_DMA_Free_BH, pdTICKS_TO_MS(3)) != pdTRUE)                             // 等待DMA搬运结束
         {
             // ICM_DMA超时
             /* DMA重新配置 */
@@ -102,9 +111,9 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
             DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
             __icm_dma_timeout_err_proc();
         }
-        USER_AK_UpData(SENSOR_DRV.AK);                                                // 磁力计数据获取
-        SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
-        xTaskNotifyGive(SENSOR_DATA_PROC_TH);                                         // 通知任务
+        USER_AK_UpData(Sensor_Drv.AK);                                                // 磁力计数据获取
+        SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_Free_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
+        xTaskNotifyGive(Sensor_Data_Proc_TH);                                         // 通知任务
         vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);                   // 2ms执行一次
     }
 }
@@ -118,15 +127,15 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
 {
     static ICM42688_Driver_t ICM_Drv_Buf = {0};
     static AK09911C_Driver_t AK_Drv_Buf = {0};
-    memcpy(&ICM_Drv_Buf, SENSOR_DRV.ICM, sizeof(ICM42688_Driver_t)); // 从一级传感器拷贝本地快照
-    memcpy(&AK_Drv_Buf, SENSOR_DRV.AK, sizeof(AK09911C_Driver_t));
+    memcpy(&ICM_Drv_Buf, Sensor_Drv.ICM, sizeof(ICM42688_Driver_t)); // 从一级传感器拷贝本地快照
+    memcpy(&AK_Drv_Buf, Sensor_Drv.AK, sizeof(AK09911C_Driver_t));
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待传感器采集任务通知
 
         vTaskSuspendAll();                               // 挂起调度器
-        Copy_ICM_CoreData(&ICM_Drv_Buf, SENSOR_DRV.ICM); // 拷贝ICM42688快照
-        Copy_AK_CoreData(&AK_Drv_Buf, SENSOR_DRV.AK);    // 拷贝AK09911C快照
+        Copy_ICM_CoreData(&ICM_Drv_Buf, Sensor_Drv.ICM); // 拷贝ICM42688快照
+        Copy_AK_CoreData(&AK_Drv_Buf, Sensor_Drv.AK);    // 拷贝AK09911C快照
         xTaskResumeAll();                                // 解挂调度器
 
         /* 数据处理 */
@@ -136,8 +145,8 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
 
         /* 维护源驱动实例 */
         vTaskSuspendAll();                                     // 挂起调度器
-        ICM_Up_DrvBuf_To_SrcDrv(SENSOR_DRV.ICM, &ICM_Drv_Buf); // ICM42688维护【源结构体】
-        AK_Up_DrvBuf_To_SrcDrv(SENSOR_DRV.AK, &AK_Drv_Buf);    // AK09911C维护【源结构体】
+        ICM_Up_DrvBuf_To_SrcDrv(Sensor_Drv.ICM, &ICM_Drv_Buf); // ICM42688维护【源结构体】
+        AK_Up_DrvBuf_To_SrcDrv(Sensor_Drv.AK, &AK_Drv_Buf);    // AK09911C维护【源结构体】
         /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &ICM_Drv_Buf.ICM_Value.Pitch, sizeof(float));
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &ICM_Drv_Buf.ICM_Value.Roll, sizeof(float));
@@ -172,7 +181,7 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
         {
             // 发送端直接定义结构体，再用8位指针与sizeof配合将结构体整体打包发送（包含填充字节），避免内存对齐问题，注意要小于32字节
             memcpy(&Remote_Ctrl_Data_Buf, &Rx_Buf, sizeof(NRF_RemoteCtrl_Data_t));
-            QUEUE_SEND_CHECK(xQueueOverwrite(REMOTE_CTRL_DATA_QH, &Remote_Ctrl_Data_Buf), QUEUE_SEND_ERR_PROC_DEFAULT); // 将数据发送到队列
+            QUEUE_SEND_CHECK(xQueueOverwrite(Remote_Ctrl_Data_QH, &Remote_Ctrl_Data_Buf), QUEUE_SEND_ERR_PROC_DEFAULT); // 将数据发送到队列
         }
         else
         {
@@ -206,6 +215,48 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
     }
 }
 
+uint8_t Rx_test[128] = {0};
+/**
+ * @brief ESP串口数据接收处理任务
+ *
+ * @param arg
+ */
+static void ESP_USARTRx_FreeRTOSTask(void *arg)
+{
+    USART_QMsg_t queue = {0};
+    while (1)
+    {
+        xQueueReceive(ESP_UsartRx_Msg_QH, &queue, portMAX_DELAY);
+        Hal_USART_GetRxData(&USART1_Handle, queue, Rx_test);
+    }
+}
+
+/**
+ * @brief ESP串口数据发送处理任务
+ *
+ * @param arg
+ */
+static void ESP_USARTTx_FreeRTOSTask(void *arg)
+{
+    uint8_t test[4] = {0, 1, 2, 3};
+    USART_QMsg_t a = {0};
+    while (1)
+    {
+        Hal_USART_FilTxBuf(&USART1_Handle, test, 4, &a);
+        DMA_Cmd(ESP_USART_TXDMA_USE, DISABLE);
+        ESP_USART_TXDMA_USE->M0AR = (uint32_t)a.Start_Addr;
+
+        DMA_SetCurrDataCounter(ESP_USART_TXDMA_USE, a.Data_Len);
+        xSemaphoreTake(USART1_Handle.Tx_DMA_Lock, 10);
+        DMA_Cmd(ESP_USART_TXDMA_USE, ENABLE);
+        for (uint8_t i = 0; i < 4; i++)
+        {
+            test[i]++;
+        }
+        vTaskDelay(2000);
+    }
+}
+
 /**
  * @brief FreeRTOS初始化
  * @note 执行创建任务与信号量
@@ -214,7 +265,7 @@ void USER_FreeRTOS_Init(void)
 {
     /* 控制任务 */
     ICM_DMA_Free_BH = xSemaphoreCreateBinary();
-    SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_FREE_BH), SEMA_GIVE_ERR_PROC_DEFAULT);
+    SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_Free_BH), SEMA_GIVE_ERR_PROC_DEFAULT);
     xTaskCreate(Control_FreeRTOSTask,
                 "ICM_Task",
                 1024,
@@ -250,4 +301,20 @@ void USER_FreeRTOS_Init(void)
                 NULL,
                 TASK_PRIORITY_ADC_BAT,
                 &ADC_Bat_TH);
+    /* ESP串口数据接收处理任务 */
+    USER_ESP_USART_Init();
+    xTaskCreate(ESP_USARTRx_FreeRTOSTask,
+                "ESP_USARTRxTask",
+                256,
+                NULL,
+                TASK_PRIORITY_ESP_USARTRX,
+                &ESP_UsartRx_TH);
+    ESP_UsartRx_Msg_QH = xQueueCreate(5, sizeof(USART_QMsg_t));
+    /* ESP串口数据发送处理任务 */
+    xTaskCreate(ESP_USARTTx_FreeRTOSTask,
+                "ESP_USARTTxTask",
+                256,
+                NULL,
+                TASK_PRIORITY_ESP_USARTTX,
+                &ESP_UsartTx_TH);
 }

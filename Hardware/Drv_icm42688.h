@@ -62,12 +62,12 @@
 #define THREE_AXIS_VECTOR_SUM(X, Y, Z) \
     (sqrtf((X) * (X) + (Y) * (Y) + (Z) * (Z)))
 /* 去除最旧值并更新索引 */
-#define REMOVE_OLDEST_VALUE(Drv, New_Value)                                            \
+#define REMOVE_OLDEST_VALUE(ICM_Drv, New_Value)                                            \
     do                                                                                 \
     {                                                                                  \
-        (Drv)->ICM_Dyna_Para.Var_Buf[(Drv)->ICM_Dyna_Para.Oldest_Index] = (New_Value); \
-        (Drv)->ICM_Dyna_Para.Oldest_Index =                                            \
-            ((Drv)->ICM_Dyna_Para.Oldest_Index + 1) % VARIANCE_BUFFER_SIZE;            \
+        (ICM_Drv)->ICM_Dyna_Para.Var_Buf[(ICM_Drv)->ICM_Dyna_Para.Oldest_Index] = (New_Value); \
+        (ICM_Drv)->ICM_Dyna_Para.Oldest_Index =                                            \
+            ((ICM_Drv)->ICM_Dyna_Para.Oldest_Index + 1) % VARIANCE_BUFFER_SIZE;            \
     } while (0)
 #endif
 
@@ -115,13 +115,21 @@ typedef struct
 #endif
 #if BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1
     float Dyna_Static_Mag_Ref;  // 参考静态模值，此值参考加速度计标准值，例如 4g 量程为 8192LSB
-    float Dyna_DeadZone_Ratio;  // 死区变化率
+    float Dyna_DeadZone_Ratio;  // 死区变化率，小于此值不会动态调整
     float Dyna_Max_Accel_Ratio; // 最大加速度变化率率限制，当变化率为此值时，权重为Dyna_Alpha_Max
 #endif
     float Dyna_Alpha_Max; // 动态滤波系数最大值,此值越【大】，【高动态】下就越相信陀螺仪
     float Dyna_Alpha_Min; // 动态滤波系数最小值，此值越【小】，【低动态】下就越相信加速度计
 } ICM42688_Dyna_Para_t;
 #endif
+
+// /* 四元数解算 */
+// typedef struct
+// {
+//     float Q1,Q2,Q3,Q4;  // 四元数
+//     float Kp,Ki;    // PI控制器
+//     float Err_Vx_Int,Err_Vy_Int,Err_Vz_Int; // PI控制器积分值
+// }Quaternion_t;
 
 struct ICM42688_Driver;
 typedef struct ICM42688_Driver ICM42688_Driver_t;
@@ -160,4 +168,8 @@ void icm42688_ACCEL_GYRO_Fil(ICM42688_Driver_t *Driver);                        
 bool icm42688_DMA_UPData(ICM42688_Driver_t *Driver);                                              // 使用DMA更新全部数据
 uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t Delay_time_ms);   // 平均值校准
 void icm42688_Slove_Eular(ICM42688_Driver_t *Driver);                                             // 解算欧拉角
+// void Quaternion_Slove_Eular(Quaternion_t *Quat, float Half_T,
+//                                    float Ax, float Ay, float Az,
+//                                    float Gx, float Gy, float Gz,
+//                                    float *Roll_Buf, float *Pitch_Buf, float *Yaw_Buf);  // 四元数解算姿态角
 #endif
