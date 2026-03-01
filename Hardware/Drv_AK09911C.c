@@ -236,6 +236,7 @@ bool AK09911C_UpData(AK09911C_Driver_t *Driver)
 void AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_Deg)
 {
     int16_t *Ptr_16B = (int16_t *)&Driver->AK_Data_Buf; // 指向X数据
+    float X_WinOut,Y_WinOut;
     /* 交换字节序 */
     // BYTESWAP_ARRAY_16BIT((int16_t *)&Driver->AK_Data_Buf, AK09911C_DATA_SIZE_16B);
     /* 校准 */
@@ -276,10 +277,10 @@ void AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_D
     UP_SILD_WINDOW(Driver->Y_Sild, Driver->AK_Value.Y_Comp);
     UP_SILD_WINDOW(Driver->Z_Sild, Driver->AK_Value.Z_Comp);
     /* 求和更新窗口输出 */
-    UP_SILD_WINDOW_OUT(Driver->X_Sild, Driver->AK_Value.X_Comp);
-    UP_SILD_WINDOW_OUT(Driver->Y_Sild, Driver->AK_Value.Y_Comp);
-    UP_SILD_WINDOW_OUT(Driver->Z_Sild, Driver->AK_Value.Z_Comp);
-    Driver->AK_Value.Yaw = (-atan2f(Driver->AK_Value.X_Comp, Driver->AK_Value.Y_Comp) * RAD_TO_DEG);
+    UP_SILD_WINDOW_OUT(Driver->X_Sild, X_WinOut);
+    UP_SILD_WINDOW_OUT(Driver->Y_Sild, Y_WinOut);
+    //UP_SILD_WINDOW_OUT(Driver->Z_Sild, Z_WinOut);
+    Driver->AK_Value.Yaw = (-atan2f(X_WinOut, Y_WinOut) * RAD_TO_DEG);
     if (Driver->AK_Value.Yaw < 0.0f)
     {
         Driver->AK_Value.Yaw += 360.0f;

@@ -205,9 +205,9 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
         xLastWakeTime = xTaskGetTickCount();
         float Bat_Value = USER_ADC_TO_VOLTAGE(USER_GET_ADC_VALUE(ADC_BAT_USE_ADC)); // 获取ADC值后反推实际电压值
 
-        taskENTER_CRITICAL();
+        vTaskSuspendAll();
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_BAT_OFFSET], &Bat_Value, sizeof(float)); // 把数据写到Ack缓存区
-        taskEXIT_CRITICAL();
+        xTaskResumeAll();
 
         __low_bat_voltage_proc();
 
