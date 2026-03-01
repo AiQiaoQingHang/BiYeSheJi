@@ -3,204 +3,18 @@ name: BiYeCode
 type: ARM
 deviceName: STM32F407VETx
 packDir: .pack/Keil/STM32F4xx_DFP.2.14.0
-srcDirs: []
+srcDirs:
+  - ../APP
+  - ../BSP
+  - ../Driver
+  - ../FreeRTOS
+  - ../Lib
+  - ../Start
+  - ../User
 virtualFolder:
   name: <virtual_root>
   files: []
-  folders:
-    - name: Start
-      files:
-        - path: ../Start/arm_common_tables.h
-        - path: ../Start/arm_const_structs.h
-        - path: ../Start/arm_math.h
-        - path: ../Start/core_cm0.h
-        - path: ../Start/core_cm0plus.h
-        - path: ../Start/core_cm3.h
-        - path: ../Start/core_cm4.h
-        - path: ../Start/core_cm7.h
-        - path: ../Start/core_cmFunc.h
-        - path: ../Start/core_cmInstr.h
-        - path: ../Start/core_cmSimd.h
-        - path: ../Start/core_sc000.h
-        - path: ../Start/core_sc300.h
-        - path: ../Start/stm32f4xx.h
-        - path: ../Start/stm32f4xx_conf.h
-        - path: ../Start/stm32f4xx_it.c
-        - path: ../Start/stm32f4xx_it.h
-        - path: ../Start/system_stm32f4xx.c
-        - path: ../Start/system_stm32f4xx.h
-        - path: ../Start/startup_stm32f40_41xxx.s
-      folders: []
-    - name: User
-      files:
-        - path: ../User/main.c
-        - path: ../User/APP_Task.c
-        - path: ../User/APP_Task.h
-        - path: ../User/USER_ADC.h
-        - path: ../User/USER_Delay.c
-        - path: ../User/USER_Delay.h
-        - path: ../User/USER_Motor.c
-        - path: ../User/USER_Motor.h
-        - path: ../User/USER_NRF24L01.c
-        - path: ../User/USER_NRF24L01.h
-        - path: ../User/USER_Sensor.c
-        - path: ../User/USER_Sensor.h
-        - path: ../User/USER_ESP_USART.c
-        - path: ../User/USER_ESP_USART.h
-      folders: []
-    - name: Lib
-      files: []
-      folders:
-        - name: src
-          files:
-            - path: ../Lib/src/misc.c
-            - path: ../Lib/src/stm32f4xx_adc.c
-            - path: ../Lib/src/stm32f4xx_can.c
-            - path: ../Lib/src/stm32f4xx_cec.c
-            - path: ../Lib/src/stm32f4xx_crc.c
-            - path: ../Lib/src/stm32f4xx_cryp.c
-            - path: ../Lib/src/stm32f4xx_cryp_aes.c
-            - path: ../Lib/src/stm32f4xx_cryp_des.c
-            - path: ../Lib/src/stm32f4xx_cryp_tdes.c
-            - path: ../Lib/src/stm32f4xx_dac.c
-            - path: ../Lib/src/stm32f4xx_dbgmcu.c
-            - path: ../Lib/src/stm32f4xx_dcmi.c
-            - path: ../Lib/src/stm32f4xx_dfsdm.c
-            - path: ../Lib/src/stm32f4xx_dma.c
-            - path: ../Lib/src/stm32f4xx_dma2d.c
-            - path: ../Lib/src/stm32f4xx_dsi.c
-            - path: ../Lib/src/stm32f4xx_exti.c
-            - path: ../Lib/src/stm32f4xx_flash.c
-            - path: ../Lib/src/stm32f4xx_flash_ramfunc.c
-            - path: ../Lib/src/stm32f4xx_fmpi2c.c
-            - path: ../Lib/src/stm32f4xx_fsmc.c
-            - path: ../Lib/src/stm32f4xx_gpio.c
-            - path: ../Lib/src/stm32f4xx_hash.c
-            - path: ../Lib/src/stm32f4xx_hash_md5.c
-            - path: ../Lib/src/stm32f4xx_hash_sha1.c
-            - path: ../Lib/src/stm32f4xx_i2c.c
-            - path: ../Lib/src/stm32f4xx_iwdg.c
-            - path: ../Lib/src/stm32f4xx_lptim.c
-            - path: ../Lib/src/stm32f4xx_ltdc.c
-            - path: ../Lib/src/stm32f4xx_pwr.c
-            - path: ../Lib/src/stm32f4xx_qspi.c
-            - path: ../Lib/src/stm32f4xx_rcc.c
-            - path: ../Lib/src/stm32f4xx_rng.c
-            - path: ../Lib/src/stm32f4xx_rtc.c
-            - path: ../Lib/src/stm32f4xx_sai.c
-            - path: ../Lib/src/stm32f4xx_sdio.c
-            - path: ../Lib/src/stm32f4xx_spdifrx.c
-            - path: ../Lib/src/stm32f4xx_spi.c
-            - path: ../Lib/src/stm32f4xx_syscfg.c
-            - path: ../Lib/src/stm32f4xx_tim.c
-            - path: ../Lib/src/stm32f4xx_usart.c
-            - path: ../Lib/src/stm32f4xx_wwdg.c
-          folders: []
-        - name: inc
-          files:
-            - path: ../Lib/inc/misc.h
-            - path: ../Lib/inc/stm32f4xx_adc.h
-            - path: ../Lib/inc/stm32f4xx_can.h
-            - path: ../Lib/inc/stm32f4xx_cec.h
-            - path: ../Lib/inc/stm32f4xx_crc.h
-            - path: ../Lib/inc/stm32f4xx_cryp.h
-            - path: ../Lib/inc/stm32f4xx_dac.h
-            - path: ../Lib/inc/stm32f4xx_dbgmcu.h
-            - path: ../Lib/inc/stm32f4xx_dcmi.h
-            - path: ../Lib/inc/stm32f4xx_dfsdm.h
-            - path: ../Lib/inc/stm32f4xx_dma.h
-            - path: ../Lib/inc/stm32f4xx_dma2d.h
-            - path: ../Lib/inc/stm32f4xx_dsi.h
-            - path: ../Lib/inc/stm32f4xx_exti.h
-            - path: ../Lib/inc/stm32f4xx_flash.h
-            - path: ../Lib/inc/stm32f4xx_flash_ramfunc.h
-            - path: ../Lib/inc/stm32f4xx_fmpi2c.h
-            - path: ../Lib/inc/stm32f4xx_fsmc.h
-            - path: ../Lib/inc/stm32f4xx_gpio.h
-            - path: ../Lib/inc/stm32f4xx_hash.h
-            - path: ../Lib/inc/stm32f4xx_i2c.h
-            - path: ../Lib/inc/stm32f4xx_iwdg.h
-            - path: ../Lib/inc/stm32f4xx_lptim.h
-            - path: ../Lib/inc/stm32f4xx_ltdc.h
-            - path: ../Lib/inc/stm32f4xx_pwr.h
-            - path: ../Lib/inc/stm32f4xx_qspi.h
-            - path: ../Lib/inc/stm32f4xx_rcc.h
-            - path: ../Lib/inc/stm32f4xx_rng.h
-            - path: ../Lib/inc/stm32f4xx_rtc.h
-            - path: ../Lib/inc/stm32f4xx_sai.h
-            - path: ../Lib/inc/stm32f4xx_sdio.h
-            - path: ../Lib/inc/stm32f4xx_spdifrx.h
-            - path: ../Lib/inc/stm32f4xx_spi.h
-            - path: ../Lib/inc/stm32f4xx_syscfg.h
-            - path: ../Lib/inc/stm32f4xx_tim.h
-            - path: ../Lib/inc/stm32f4xx_usart.h
-            - path: ../Lib/inc/stm32f4xx_wwdg.h
-          folders: []
-    - name: FreeRTOS
-      files: []
-      folders:
-        - name: inc
-          files:
-            - path: ../FreeRTOS/inc/FreeRTOSConfig.h
-            - path: ../FreeRTOS/inc/atomic.h
-            - path: ../FreeRTOS/inc/CMakeLists.txt
-            - path: ../FreeRTOS/inc/croutine.h
-            - path: ../FreeRTOS/inc/deprecated_definitions.h
-            - path: ../FreeRTOS/inc/event_groups.h
-            - path: ../FreeRTOS/inc/FreeRTOS.h
-            - path: ../FreeRTOS/inc/list.h
-            - path: ../FreeRTOS/inc/message_buffer.h
-            - path: ../FreeRTOS/inc/mpu_prototypes.h
-            - path: ../FreeRTOS/inc/mpu_syscall_numbers.h
-            - path: ../FreeRTOS/inc/mpu_wrappers.h
-            - path: ../FreeRTOS/inc/newlib-freertos.h
-            - path: ../FreeRTOS/inc/picolibc-freertos.h
-            - path: ../FreeRTOS/inc/portable.h
-            - path: ../FreeRTOS/inc/projdefs.h
-            - path: ../FreeRTOS/inc/queue.h
-            - path: ../FreeRTOS/inc/semphr.h
-            - path: ../FreeRTOS/inc/stack_macros.h
-            - path: ../FreeRTOS/inc/StackMacros.h
-            - path: ../FreeRTOS/inc/stream_buffer.h
-            - path: ../FreeRTOS/inc/task.h
-            - path: ../FreeRTOS/inc/timers.h
-          folders: []
-        - name: src
-          files:
-            - path: ../FreeRTOS/src/event_groups.c
-            - path: ../FreeRTOS/src/list.c
-            - path: ../FreeRTOS/src/queue.c
-            - path: ../FreeRTOS/src/stream_buffer.c
-            - path: ../FreeRTOS/src/tasks.c
-            - path: ../FreeRTOS/src/timers.c
-          folders: []
-        - name: port
-          files:
-            - path: ../FreeRTOS/port/heap_4.c
-            - path: ../FreeRTOS/port/port.c
-            - path: ../FreeRTOS/port/portmacro.h
-          folders: []
-    - name: Hardware
-      files:
-        - path: ../Hardware/Periph_Init.c
-        - path: ../Hardware/Periph_Init.h
-        - path: ../Hardware/Drv_icm42688.c
-        - path: ../Hardware/Drv_icm42688.h
-        - path: ../Hardware/Drv_icm42688_define.h
-        - path: ../Hardware/Drv_NRF24L01.c
-        - path: ../Hardware/Drv_NRF24L01.h
-        - path: ../Hardware/Drv_NRF24L01_Config.h
-        - path: ../Hardware/Drv_PID.c
-        - path: ../Hardware/Drv_PID.h
-        - path: ../Hardware/Drv_PID_Config.h
-        - path: ../Hardware/Drv_NRF24L01_define.h
-        - path: ../Hardware/Drv_icm42688_Config.h
-        - path: ../Hardware/Drv_AK09911C.c
-        - path: ../Hardware/Drv_AK09911C.h
-        - path: ../Hardware/Drv_AK09911C_define.h
-        - path: ../Hardware/Drv_USART.c
-        - path: ../Hardware/Drv_USART.h
-      folders: []
+  folders: []
 dependenceList: []
 outDir: build
 miscInfo:
@@ -221,12 +35,19 @@ targets:
         - ../FreeRTOS/inc
         - ../FreeRTOS/port
         - ../FreeRTOS/src
-        - ../Hardware
         - .cmsis/include
         - ../RTE/_Target 1
+        - ../APP
+        - ../BSP
+        - ../Driver
       libList: []
     excludeList:
       - <virtual_root>/User/icm42688_USER.c
+      - <virtual_root>/User/main.c
+      - <virtual_root>/User/APP_Task.c
+      - <virtual_root>/FreeRTOS
+      - <virtual_root>/Lib
+      - <virtual_root>/Start
     toolchain: AC5
     toolchainConfigMap:
       AC5:
