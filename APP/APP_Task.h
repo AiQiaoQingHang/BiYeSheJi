@@ -12,12 +12,15 @@
 typedef struct
 {
     float Pitch, Roll, Yaw;
-} USER_Eular_Data_t;
+    float Bat;
+} Share_Data_t;
 
 /***************** 待添加功能 *****************/
 #define __icm_dma_timeout_err_proc() (void)0  // 六轴DMA超时错误处理
 #define __nrf_rec_head_end_err_proc() (void)0 // 控制数据包帧头或帧尾错误处理
 #define __low_bat_voltage_proc() (void)0      // 电池电压过低处理
+#define __esp_heartbeat_ok() (void)0          // ESP心跳包接收成功
+#define __esp_heartbeat_fail() (void)0        // ESP心跳包接收失败
 /***************** Ack附带载荷 *****************/
 #define ACK_PAYLOAD_DATA_SIZE 12   // Ack附带载荷缓存区Ack_Payload_Buf的大小【单位：字节】
 #define ACK_PAYLOAD_PITCH_OFFSET 0 // Ack附带载荷缓存区Ack_Payload_Buf中Pitch数据的偏移
@@ -66,12 +69,12 @@ typedef struct
     } while (0)
 /***************** 控制任务 *****************/
 #define TASK_PRIORITY_CONTROL (configMAX_PRIORITIES - 1)
-extern TaskHandle_t Control_TH; // 控制任务句柄
+extern TaskHandle_t Control_TH;       // 控制任务句柄
 extern QueueHandle_t ICM_DMA_Free_BH; // ICM传感器【DMA空闲】二值信号量句柄
 
 /************** NRF数据接收任务 **************/
 #define TASK_PRIORITY_NRF_Rece (configMAX_PRIORITIES - 2)
-extern TaskHandle_t NRF_Rece_TH; // NRF任务句柄
+extern TaskHandle_t NRF_Rece_TH;          // NRF任务句柄
 extern QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
 
 /************* 传感器数据采集任务 *************/
@@ -84,14 +87,21 @@ extern QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
 /************** 电池电压采集任务 **************/
 #define TASK_PRIORITY_ADC_BAT (configMAX_PRIORITIES - 5)
 #define TS_ADC_BAT_TASK pdMS_TO_TICKS(200) // 任务执行间隔，采样间隔
-extern TaskHandle_t ADC_Bat_TH; // 电池电压采集任务句柄
+extern TaskHandle_t ADC_Bat_TH;            // 电池电压采集任务句柄
 
-/************** ESP串口数据接收处理任务 **************/
-#define TASK_PRIORITY_ESP_USARTRX (configMAX_PRIORITIES - 4)
+/*********** ESP串口数据接收任务 **********/
+#define TASK_PRIORITY_ESP_USARTRX (configMAX_PRIORITIES - 2)
 extern QueueHandle_t ESP_UsartRx_Msg_QH;
 
-/************** ESP串口数据发送处理任务 **************/
-#define TASK_PRIORITY_ESP_USARTTX (configMAX_PRIORITIES - 5)
+/************* ESP串口数据处理任务 *************/
+#define TASK_PRIORITY_ESP_USARTPROC (configMAX_PRIORITIES - 5)
+
+/************** 心跳包发送任务 *************/
+#define TASK_PRIORITY_HEARTBEAT_SEND (configMAX_PRIORITIES - 5)
+
+/************** ESP心跳包接收任务 *************/
+#define TASK_PRIORITY_ESP_HEARTBEAT_RECE (configMAX_PRIORITIES - 5)
+#define E2S_HEARTBEAT_TIME (pdMS_TO_TICKS(1000)) // 1hz
 
 /***************** 对外函数 *****************/
 void USER_FreeRTOS_Init(void);
@@ -99,7 +109,7 @@ void USER_FreeRTOS_Init(void);
 
 /**
  * @brief 拷贝ICM核心数据 内联
- * 
+ *
  * @param Dst_Drv 目标驱动实例
  * @param Src_Drv 源驱动实例
  */
@@ -115,7 +125,7 @@ static inline void Copy_ICM_CoreData(ICM42688_Driver_t *Dst_Drv, const ICM42688_
 
 /**
  * @brief 维护ICM【源驱动实例】 内联
- * 
+ *
  * @param Src_Drv 源驱动实例
  * @param Buf_Drv 缓存驱动实例
  */
@@ -130,7 +140,7 @@ static inline void ICM_Up_DrvBuf_To_SrcDrv(ICM42688_Driver_t *Src_Drv, const ICM
 
 /**
  * @brief 拷贝AK核心数据 内联
- * 
+ *
  * @param Dst_Drv 目标驱动实例
  * @param Src_Drv 源驱动实例
  */
@@ -144,7 +154,7 @@ static inline void Copy_AK_CoreData(AK09911C_Driver_t *Dst_Drv, const AK09911C_D
 
 /**
  * @brief 维护【源驱动实例】 内联
- * 
+ *
  * @param Src_Drv 源驱动实例
  * @param Buf_Drv 缓存驱动实例
  */
@@ -153,7 +163,7 @@ static inline void AK_Up_DrvBuf_To_SrcDrv(AK09911C_Driver_t *Src_Drv, const AK09
     memcpy(&Src_Drv->X_Sild, &Buf_Drv->X_Sild, sizeof(Sild_Window_t));
     memcpy(&Src_Drv->Y_Sild, &Buf_Drv->Y_Sild, sizeof(Sild_Window_t));
     memcpy(&Src_Drv->Z_Sild, &Buf_Drv->Z_Sild, sizeof(Sild_Window_t));
-    memcpy(&Src_Drv->AK_Value,&Buf_Drv->AK_Value,sizeof(AK09911C_Value_t));
+    memcpy(&Src_Drv->AK_Value, &Buf_Drv->AK_Value, sizeof(AK09911C_Value_t));
 }
 
 #endif

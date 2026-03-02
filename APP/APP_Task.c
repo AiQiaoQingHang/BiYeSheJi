@@ -14,6 +14,7 @@
 #include "USER_Motor.h"
 #include "USER_ADC.h"
 #include "USER_ESP_USART.h"
+#include "USER_ESP_USART.h"
 
 /**
  * FreeRTOS句柄说明
@@ -40,8 +41,7 @@ static TaskHandle_t Sensor_Collection_TH = NULL; // 传感器数据采集任务�
 
 /* Sensor_Data_Proc_FreeRTOSTask */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg);
-static TaskHandle_t Sensor_Data_Proc_TH = NULL;   // 传感器数据处理任务句柄
-static USER_Eular_Data_t Sensor_Eular_Data = {0}; // 传感器欧拉角数据
+static TaskHandle_t Sensor_Data_Proc_TH = NULL; // 传感器数据处理任务句柄
 
 /* NRF_Rece_FreeRTOSTask */
 static void NRF_Rece_FreeRTOSTask(void *arg);
@@ -58,10 +58,23 @@ static void ESP_USARTRx_FreeRTOSTask(void *arg);
 static TaskHandle_t ESP_UsartRx_TH = NULL;
 QueueHandle_t ESP_UsartRx_Msg_QH = NULL;
 
-/* ESP_USARTTx_FreeRTOSTask */
-static void ESP_USARTTx_FreeRTOSTask(void *arg);
-static TaskHandle_t ESP_UsartTx_TH = NULL;
+/* ESP_UsartProc_FreeRTOSTask */
+static void ESP_UsartProc_FreeRTOSTask(void *arg);
+static TaskHandle_t ESP_UsartProc_TH = NULL;
+static QueueHandle_t ESP_UsartData_QH = NULL;
+
+/* HeartBeatSend_FreeRTOSTask */
+static void HeartBeatSend_FreeRTOSTask(void *arg);
+static TaskHandle_t HeartBeatSend_TH = NULL;
+
+/* ESP_HeartBeatRece_FreeRTOSTask */
+static void ESP_HeartBeatRece_FreeRTOSTask(void *arg);
+static TaskHandle_t ESP_HeartBeatRece_TH = NULL;
+static QueueHandle_t ESP_HeartBeatProc_QH = NULL;
 /* */
+
+/* 任务共享数据 */
+static Share_Data_t Share_Data = {0};
 
 /**
  * @brief 控制任务
@@ -76,10 +89,10 @@ static void Control_FreeRTOSTask(void *arg)
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);                                                                          // 等待任务通知，定时器中断里通知任务
         QUEUE_REC_CHECK(xQueuePeek(Remote_Ctrl_Data_QH, &Remote_Ctrl_Buf, pdMS_TO_TICKS(0)), QUEUE_REC_ERR_PROC_DEFAULT); // 获取远程控制数据包
         /* PID计算 */
-        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Sensor_Eular_Data.Pitch,
-                                                                      USER_P_ANGLE_PID_Compute(Sensor_Eular_Data.Pitch, (float)Remote_Ctrl_Buf.Pitch));
-        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Sensor_Eular_Data.Roll,
-                                                                      USER_R_ANGLE_PID_Compute(Sensor_Eular_Data.Roll, (float)Remote_Ctrl_Buf.Roll));
+        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Share_Data.Pitch,
+                                                                      USER_P_ANGLE_PID_Compute(Share_Data.Pitch, (float)Remote_Ctrl_Buf.Pitch));
+        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Share_Data.Roll,
+                                                                      USER_R_ANGLE_PID_Compute(Share_Data.Roll, (float)Remote_Ctrl_Buf.Roll));
         /* 油门混合 */
         float RemoteThr = (float)((Remote_Ctrl_Buf.Really_Thr_H << 8) | (Remote_Ctrl_Buf.Really_Thr_L)); // 油门获取
         USER_Motor_Control(MOTOR_LF, (uint16_t)(RemoteThr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
@@ -151,9 +164,9 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &ICM_Drv_Buf.ICM_Value.Pitch, sizeof(float));
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &ICM_Drv_Buf.ICM_Value.Roll, sizeof(float));
         /* 把欧拉角数据拷贝一份给PID控制使用 */
-        Sensor_Eular_Data.Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
-        Sensor_Eular_Data.Roll = ICM_Drv_Buf.ICM_Value.Roll;
-        Sensor_Eular_Data.Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
+        Share_Data.Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
+        Share_Data.Roll = ICM_Drv_Buf.ICM_Value.Roll;
+        Share_Data.Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
         xTaskResumeAll(); // 解挂调度器
     }
 }
@@ -206,6 +219,7 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
         float Bat_Value = USER_ADC_TO_VOLTAGE(USER_GET_ADC_VALUE(ADC_BAT_USE_ADC)); // 获取ADC值后反推实际电压值
 
         vTaskSuspendAll();
+        Share_Data.Bat = Bat_Value;
         memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_BAT_OFFSET], &Bat_Value, sizeof(float)); // 把数据写到Ack缓存区
         xTaskResumeAll();
 
@@ -215,7 +229,6 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
     }
 }
 
-uint8_t Rx_test[128] = {0};
 /**
  * @brief ESP串口数据接收处理任务
  *
@@ -223,37 +236,85 @@ uint8_t Rx_test[128] = {0};
  */
 static void ESP_USARTRx_FreeRTOSTask(void *arg)
 {
-    USART_QMsg_t queue = {0};
+    USART_QMsg_t Qmsg = {0};
+    uint8_t MsgData[RX_SINGLE_BUFSIZE] = {0};
     while (1)
     {
-        xQueueReceive(ESP_UsartRx_Msg_QH, &queue, portMAX_DELAY);
-        Hal_USART_GetRxData(&USART1_Handle, queue, Rx_test);
+        xQueueReceive(ESP_UsartRx_Msg_QH, &Qmsg, portMAX_DELAY);
+        if (USER_Check_DataVal((uint8_t *)Qmsg.Start_Addr, Qmsg.Data_Len) == true)
+        {
+            Hal_USART_GetRxData(&USART1_Handle, Qmsg, MsgData);
+            xQueueSend(ESP_UsartData_QH, &MsgData, 10);
+        }
     }
 }
 
 /**
- * @brief ESP串口数据发送处理任务
+ * @brief ESP串口数据处理任务
  *
  * @param arg
  */
-static void ESP_USARTTx_FreeRTOSTask(void *arg)
+static void ESP_UsartProc_FreeRTOSTask(void *arg)
 {
-    uint8_t test[4] = {0, 1, 2, 3};
-    USART_QMsg_t a = {0};
+    uint8_t MsgData[RX_SINGLE_BUFSIZE] = {0};
     while (1)
     {
-        Hal_USART_FilTxBuf(&USART1_Handle, test, 4, &a);
-        DMA_Cmd(ESP_USART_TXDMA_USE, DISABLE);
-        ESP_USART_TXDMA_USE->M0AR = (uint32_t)a.Start_Addr;
-
-        DMA_SetCurrDataCounter(ESP_USART_TXDMA_USE, a.Data_Len);
-        xSemaphoreTake(USART1_Handle.Tx_DMA_Lock, 10);
-        DMA_Cmd(ESP_USART_TXDMA_USE, ENABLE);
-        for (uint8_t i = 0; i < 4; i++)
+        xQueueReceive(ESP_UsartData_QH, &MsgData, portMAX_DELAY);
+        switch (MsgData[U_FUN_OF])
         {
-            test[i]++;
+        case U_FUN_HEARTBEAT:
+            xQueueSend(ESP_HeartBeatProc_QH, &MsgData, 10); // 把心跳包单独交给任务
+            break;
+        case U_FUN_GPS:
+            break;
+        default:
+            break;
         }
+    }
+}
+
+/**
+ * @brief 心跳包发送任务
+ *
+ * @param arg
+ */
+static void HeartBeatSend_FreeRTOSTask(void *arg)
+{
+    uint8_t MsgData[TX_SINGLE_BUFSIZE] = {0};
+    USART_QMsg_t Msg = {0};
+    while (1)
+    {
+        vTaskSuspendAll();
+        uint16_t Data_Len = USER_Fil_HeartBeatMsg(MsgData,
+                                                 Share_Data.Pitch,
+                                                 Share_Data.Roll,
+                                                 Share_Data.Yaw,
+                                                 Share_Data.Bat);
+        xTaskResumeAll();
+        Hal_USART_FilTxBuf(&USART1_Handle, MsgData, Data_Len, &Msg);
+        USER_Usart_DMASend(ESP_USART_TXDMA_USE,Msg.Start_Addr,Msg.Data_Len);
         vTaskDelay(2000);
+    }
+}
+
+/**
+ * @brief ESP心跳包处理任务
+ *
+ * @param arg
+ */
+static void ESP_HeartBeatRece_FreeRTOSTask(void *arg)
+{
+    uint8_t HB_Buf[U_E2S_HEARTBEAT_LEN];
+    while (1)
+    {
+        if (xQueueReceive(ESP_HeartBeatProc_QH, &HB_Buf, E2S_HEARTBEAT_TIME) == pdPASS)
+        {
+            __esp_heartbeat_ok();
+        }
+        else
+        {
+            __esp_heartbeat_fail();
+        }
     }
 }
 
@@ -267,7 +328,7 @@ void USER_FreeRTOS_Init(void)
     ICM_DMA_Free_BH = xSemaphoreCreateBinary();
     SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_Free_BH), SEMA_GIVE_ERR_PROC_DEFAULT);
     xTaskCreate(Control_FreeRTOSTask,
-                "ICM_Task",
+                "CTRL_Task",
                 1024,
                 NULL,
                 TASK_PRIORITY_CONTROL,
@@ -275,7 +336,7 @@ void USER_FreeRTOS_Init(void)
     /* NRF任务 */
     xTaskCreate(NRF_Rece_FreeRTOSTask,
                 "NRF_Task",
-                1024,
+                256,
                 NULL,
                 TASK_PRIORITY_NRF_Rece,
                 &NRF_Rece_TH);
@@ -283,21 +344,21 @@ void USER_FreeRTOS_Init(void)
     /* 传感器数据采集任务 */
     xTaskCreate(Sensor_Collection_FreeRTOSTask,
                 "Sensor_CTask",
-                1024,
+                512,
                 NULL,
                 TASK_PRIORITY_SENSOR_COLLECTION,
                 &Sensor_Collection_TH);
     /* 传感器数据处理任务 */
     xTaskCreate(Sensor_Data_Proc_FreeRTOSTask,
                 "Sensor_PTask",
-                1024,
+                256,
                 NULL,
                 TASK_PRIORITY_SENSOR_DATA_PROC,
                 &Sensor_Data_Proc_TH);
     /* 电池电压采集任务 */
     xTaskCreate(ADC_Bat_FreeRTOSTask,
                 "ADC_BatTask",
-                256,
+                128,
                 NULL,
                 TASK_PRIORITY_ADC_BAT,
                 &ADC_Bat_TH);
@@ -310,11 +371,27 @@ void USER_FreeRTOS_Init(void)
                 TASK_PRIORITY_ESP_USARTRX,
                 &ESP_UsartRx_TH);
     ESP_UsartRx_Msg_QH = xQueueCreate(5, sizeof(USART_QMsg_t));
-    /* ESP串口数据发送处理任务 */
-    xTaskCreate(ESP_USARTTx_FreeRTOSTask,
-                "ESP_USARTTxTask",
+    /* ESP串口数据处理任务 */
+    xTaskCreate(ESP_UsartProc_FreeRTOSTask,
+                "ESP_USARTPrTask",
                 256,
                 NULL,
-                TASK_PRIORITY_ESP_USARTTX,
-                &ESP_UsartTx_TH);
+                TASK_PRIORITY_ESP_USARTPROC,
+                &ESP_UsartProc_TH);
+    ESP_UsartData_QH = xQueueCreate(5, RX_SINGLE_BUFSIZE);
+    /* 心跳包发送任务 */
+    xTaskCreate(HeartBeatSend_FreeRTOSTask,
+                "HeartSendTask",
+                256,
+                NULL,
+                TASK_PRIORITY_HEARTBEAT_SEND,
+                &HeartBeatSend_TH);
+    /* ESP心跳包处理任务 */
+    xTaskCreate(ESP_HeartBeatRece_FreeRTOSTask,
+                "ESP_HeartRTask",
+                128,
+                NULL,
+                TASK_PRIORITY_ESP_HEARTBEAT_RECE,
+                &ESP_HeartBeatRece_TH);
+    ESP_HeartBeatProc_QH = xQueueCreate(1, U_E2S_HEARTBEAT_LEN);
 }
