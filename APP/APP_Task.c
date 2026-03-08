@@ -14,7 +14,7 @@
 #include "USER_Motor.h"
 #include "USER_ADC.h"
 #include "USER_ESP_USART.h"
-#include "USER_ESP_USART.h"
+#include "USER_Usart_Comm_Protocol.h"
 
 /**
  * FreeRTOS句柄说明
@@ -244,7 +244,7 @@ static void ESP_USARTRx_FreeRTOSTask(void *arg)
         if (USER_Check_DataVal((uint8_t *)Qmsg.Start_Addr, Qmsg.Data_Len) == true)
         {
             Hal_USART_GetRxData(&USART1_Handle, Qmsg, MsgData);
-            xQueueSend(ESP_UsartData_QH, &MsgData, 10);
+            xQueueSend(ESP_UsartData_QH, MsgData, 30);
         }
     }
 }
@@ -259,13 +259,14 @@ static void ESP_UsartProc_FreeRTOSTask(void *arg)
     uint8_t MsgData[RX_SINGLE_BUFSIZE] = {0};
     while (1)
     {
-        xQueueReceive(ESP_UsartData_QH, &MsgData, portMAX_DELAY);
+        xQueueReceive(ESP_UsartData_QH, MsgData, portMAX_DELAY);
         switch (MsgData[U_FUN_OF])
         {
         case U_FUN_HEARTBEAT:
-            xQueueSend(ESP_HeartBeatProc_QH, &MsgData, 10); // 把心跳包单独交给任务
+            xQueueSend(ESP_HeartBeatProc_QH, &MsgData, 20); // 把心跳包单独交给任务
             break;
         case U_FUN_GPS:
+            USER_E2S_GetGPSData(MsgData, &Share_Data.GPS);
             break;
         default:
             break;
@@ -280,20 +281,22 @@ static void ESP_UsartProc_FreeRTOSTask(void *arg)
  */
 static void HeartBeatSend_FreeRTOSTask(void *arg)
 {
+    TickType_t xLastWakeTime = xTaskGetTickCount();
     uint8_t MsgData[TX_SINGLE_BUFSIZE] = {0};
     USART_QMsg_t Msg = {0};
     while (1)
     {
         vTaskSuspendAll();
-        uint16_t Data_Len = USER_Fil_HeartBeatMsg(MsgData,
-                                                 Share_Data.Pitch,
-                                                 Share_Data.Roll,
-                                                 Share_Data.Yaw,
-                                                 Share_Data.Bat);
+        uint16_t Data_Len = USER_S2E_Fil_HeartBeatMsg(MsgData,
+                                                      xTaskGetTickCount(),
+                                                      Share_Data.Pitch,
+                                                      Share_Data.Roll,
+                                                      Share_Data.Yaw,
+                                                      Share_Data.Bat);
         xTaskResumeAll();
         Hal_USART_FilTxBuf(&USART1_Handle, MsgData, Data_Len, &Msg);
-        USER_Usart_DMASend(ESP_USART_TXDMA_USE,Msg.Start_Addr,Msg.Data_Len);
-        vTaskDelay(2000);
+        USER_Usart_DMASend(ESP_USART_TXDMA_USE, Msg.Start_Addr, Msg.Data_Len);
+        vTaskDelayUntil(&xLastWakeTime, S2E_HEARTBEAT_TIME);
     }
 }
 
@@ -309,6 +312,7 @@ static void ESP_HeartBeatRece_FreeRTOSTask(void *arg)
     {
         if (xQueueReceive(ESP_HeartBeatProc_QH, &HB_Buf, E2S_HEARTBEAT_TIME) == pdPASS)
         {
+            USER_E2S_GetHeartBeatData(HB_Buf,&Share_Data.ESP_Heart);
             __esp_heartbeat_ok();
         }
         else

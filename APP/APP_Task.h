@@ -3,16 +3,20 @@
 
 #include "Drv_icm42688.h"
 #include "Drv_AK09911C.h"
+#include "USER_ESP_USART.h"
+#include "USER_Usart_Comm_Protocol.h"
 #include <stdint.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
-// 传感器欧拉角数据
+// 任务共享数据
 typedef struct
 {
     float Pitch, Roll, Yaw;
     float Bat;
+    E2S_GPSPayLoad_t GPS;
+    E2S_HeartBeatPayLoad_t ESP_Heart;
 } Share_Data_t;
 
 /***************** 待添加功能 *****************/
@@ -98,6 +102,7 @@ extern QueueHandle_t ESP_UsartRx_Msg_QH;
 
 /************** 心跳包发送任务 *************/
 #define TASK_PRIORITY_HEARTBEAT_SEND (configMAX_PRIORITIES - 5)
+#define S2E_HEARTBEAT_TIME (pdMS_TO_TICKS(2000)) // 2hz
 
 /************** ESP心跳包接收任务 *************/
 #define TASK_PRIORITY_ESP_HEARTBEAT_RECE (configMAX_PRIORITIES - 5)
