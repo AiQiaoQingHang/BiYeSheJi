@@ -2,9 +2,6 @@
 #include "stdbool.h"
 #include "stdint.h"
 #include "string.h"
-/* FreeRTOS库函数 */
-#include "FreeRTOS.h"
-#include "semphr.h"
 /* 个人库函数 */
 #include "USER_Usart_Comm_Protocol.h"
 
@@ -73,9 +70,9 @@ uint16_t USER_S2E_Fil_HeartBeatMsg(uint8_t *Input,uint32_t TickCount, float Pitc
     PayLoad->Pitch = (int16_t)(Pitch * 100.0f);
     PayLoad->Roll = (int16_t)(Roll * 100.0f);
     PayLoad->Yaw = (int16_t)(Yaw * 100.0f);
-    PayLoad->Bat = Bat;
+    PayLoad->Bat = (uint8_t)(Bat * 100.0f);
 
-    Check_Sum = USER_Generate_CheckSum((uint8_t *)&Input[U_FUN_OF], U_S2E_HEARTBEAT_LEN - 4);
+    Check_Sum = USER_Generate_CheckSum((uint8_t *)&Input[U_FUN_OF],  Header->DataLen + 3);
 
     uint8_t *Check_Sum_ptr = Input + sizeof(FrameHeader_t) + Header->DataLen;
     Check_Sum_ptr[1] = (uint8_t)(Check_Sum >> 8);   // 高8位
@@ -118,7 +115,7 @@ uint16_t USER_E2S_Fil_HeartBeatMsg(uint8_t *Input, uint32_t TickCount, uint8_t S
     PayLoad->TickCount = TickCount;
     PayLoad->StreamStatus = StreamStatus;
 
-    Check_Sum = USER_Generate_CheckSum((uint8_t *)&Input[U_FUN_OF],U_E2S_HEARTBEAT_LEN - 4);
+    Check_Sum = USER_Generate_CheckSum((uint8_t *)&Input[U_FUN_OF],Header->DataLen + 3);
 
     uint8_t *Check_Sum_ptr = Input + sizeof(FrameHeader_t) + Header->DataLen;
     Check_Sum_ptr[1] = (uint8_t)(Check_Sum >> 8);   // 高8位
@@ -172,7 +169,7 @@ uint16_t USER_E2S_Fil_GPSMsg(uint8_t *Input, uint32_t Latitude, uint32_t Longitu
     PayLoad->Ewhemi = Ewhemi;
     PayLoad->Magnetic_Dir = Magnetic_Dir;
 
-    Check_Sum = USER_Generate_CheckSum((uint8_t *)&Input[U_FUN_OF], U_E2S_GPSDATA_LEN - 4);
+    Check_Sum = USER_Generate_CheckSum((uint8_t *)&Input[U_FUN_OF], Header->DataLen + 3);
 
     uint8_t *Check_Sum_ptr = Input + sizeof(FrameHeader_t) + Header->DataLen;
     Check_Sum_ptr[1] = (uint8_t)(Check_Sum >> 8);   // 高8位
