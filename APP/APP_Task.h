@@ -5,6 +5,7 @@
 #include "Drv_AK09911C.h"
 #include "USER_ESP_USART.h"
 #include "USER_Usart_Comm_Protocol.h"
+#include "USER_NRF_Comm_Protocol.h"
 #include <stdint.h>
 #include <string.h>
 #include "FreeRTOS.h"
@@ -13,18 +14,19 @@
 // 任务共享数据
 typedef struct
 {
-    float Pitch, Roll, Yaw;
-    float Bat;
-    E2S_GPSPayLoad_t GPS;
-    E2S_HeartBeatPayLoad_t ESP_Heart;
+    float Sensor_Pitch, Sensor_Roll, Sensor_Yaw;                            // 传感器姿态角【飞控】
+    float Ctrl_Pitch, Ctrl_Roll, Ctrl_Thr;                                  // 控制参数【遥控端】
+    float Throttle, LF_MotorDuty, LB_MotorDuty, RF_MotorDuty, RB_MotorDuty; // 油门占空比【飞控】
+    float Bat;                                                              // 电池电压【飞控】
+    E2S_GPSPayLoad_t GPS;                                                   // GPS数据，由ESP32串口提供
+    E2S_HeartBeatPayLoad_t ESP_Heart;                                       // ESP32心跳包
 } Share_Data_t;
 
 /***************** 待添加功能 *****************/
-#define __icm_dma_timeout_err_proc() (void)0  // 六轴DMA超时错误处理
-#define __nrf_rec_head_end_err_proc() (void)0 // 控制数据包帧头或帧尾错误处理
-#define __low_bat_voltage_proc() (void)0      // 电池电压过低处理
-#define __esp_heartbeat_ok() (void)0          // ESP心跳包接收成功
-#define __esp_heartbeat_fail() (void)0        // ESP心跳包接收失败
+#define __icm_dma_timeout_err_proc() (void)0 // 六轴DMA超时错误处理
+#define __low_bat_voltage_proc() (void)0     // 电池电压过低处理
+#define __esp_heartbeat_ok() (void)0         // ESP心跳包接收成功
+#define __esp_heartbeat_fail() (void)0       // ESP心跳包接收失败
 /***************** Ack附带载荷 *****************/
 #define ACK_PAYLOAD_DATA_SIZE 12   // Ack附带载荷缓存区Ack_Payload_Buf的大小【单位：字节】
 #define ACK_PAYLOAD_PITCH_OFFSET 0 // Ack附带载荷缓存区Ack_Payload_Buf中Pitch数据的偏移

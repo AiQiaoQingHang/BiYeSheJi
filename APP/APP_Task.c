@@ -45,9 +45,7 @@ static TaskHandle_t Sensor_Data_Proc_TH = NULL; // 传感器数据处理任务�
 
 /* NRF_Rece_FreeRTOSTask */
 static void NRF_Rece_FreeRTOSTask(void *arg);
-static uint8_t Ack_Payload_Buf[ACK_PAYLOAD_DATA_SIZE] = {0}; // Ack附带载荷缓存区   【float 4字节Pitch】【float 4字节Roll】【float 4字节电池电压】
-TaskHandle_t NRF_Rece_TH = NULL;                             // NRF任务句柄
-static QueueHandle_t Remote_Ctrl_Data_QH = NULL;             // 遥控器控制数据队列
+TaskHandle_t NRF_Rece_TH = NULL; // NRF任务句柄
 
 /* ADC_Bat_FreeRTOSTask */
 static void ADC_Bat_FreeRTOSTask(void *arg);
@@ -83,22 +81,41 @@ static Share_Data_t Share_Data = {0};
  */
 static void Control_FreeRTOSTask(void *arg)
 {
-    static NRF_RemoteCtrl_Data_t Remote_Ctrl_Buf = {0}; // 接收数据缓存区
+    float Ctrl_Pitch = 0.0f;
+    float Ctrl_Roll = 0.0f;
+    float Ctrl_Thr = 0.0f;
+    float Sensor_Pitch = 0.0f;
+    float Sensor_Roll = 0.0f;
     while (1)
     {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);                                                                          // 等待任务通知，定时器中断里通知任务
-        QUEUE_REC_CHECK(xQueuePeek(Remote_Ctrl_Data_QH, &Remote_Ctrl_Buf, pdMS_TO_TICKS(0)), QUEUE_REC_ERR_PROC_DEFAULT); // 获取远程控制数据包
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，定时器中断里通知任务
+
+        vTaskSuspendAll();
+        Ctrl_Pitch = Share_Data.Ctrl_Pitch;
+        Ctrl_Roll = Share_Data.Ctrl_Roll;
+        Ctrl_Thr = Share_Data.Ctrl_Thr;
+        Sensor_Pitch = Share_Data.Sensor_Pitch;
+        Sensor_Roll = Share_Data.Sensor_Roll;
+        xTaskResumeAll();
+
         /* PID计算 */
-        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Share_Data.Pitch,
-                                                                      USER_P_ANGLE_PID_Compute(Share_Data.Pitch, (float)Remote_Ctrl_Buf.Pitch));
-        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Share_Data.Roll,
-                                                                      USER_R_ANGLE_PID_Compute(Share_Data.Roll, (float)Remote_Ctrl_Buf.Roll));
+        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Sensor_Drv.ICM->ICM_Value.gx_dps,
+                                                                      USER_P_ANGLE_PID_Compute(Sensor_Pitch, Ctrl_Pitch));
+        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Sensor_Drv.ICM->ICM_Value.gy_dps,
+                                                                      USER_R_ANGLE_PID_Compute(Sensor_Roll, Ctrl_Roll));
         /* 油门混合 */
-        float RemoteThr = (float)((Remote_Ctrl_Buf.Really_Thr_H << 8) | (Remote_Ctrl_Buf.Really_Thr_L)); // 油门获取
-        USER_Motor_Control(MOTOR_LF, (uint16_t)(RemoteThr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
-        USER_Motor_Control(MOTOR_RF, (uint16_t)(RemoteThr + P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
-        USER_Motor_Control(MOTOR_LB, (uint16_t)(RemoteThr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
-        USER_Motor_Control(MOTOR_RB, (uint16_t)(RemoteThr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
+        uint16_t Thr = PERCENT_TO_TIM_COUNT(Ctrl_Thr);
+        USER_Motor_Control(MOTOR_LF, (uint16_t)(Thr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
+        USER_Motor_Control(MOTOR_RF, (uint16_t)(Thr + P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
+        USER_Motor_Control(MOTOR_LB, (uint16_t)(Thr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
+        USER_Motor_Control(MOTOR_RB, (uint16_t)(Thr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
+        /* 获取四个电机油门百分比 */
+        vTaskSuspendAll();
+        Share_Data.LB_MotorDuty = MOTOR_GET_LB_PERCENT();
+        Share_Data.LF_MotorDuty = MOTOR_GET_LF_PERCENT();
+        Share_Data.RB_MotorDuty = MOTOR_GET_RB_PERCENT();
+        Share_Data.RF_MotorDuty = MOTOR_GET_RF_PERCENT();
+        xTaskResumeAll();
     }
 }
 
@@ -124,7 +141,9 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
             DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
             __icm_dma_timeout_err_proc();
         }
+        vTaskSuspendAll();                                                            // 挂起调度器
         USER_AK_UpData(Sensor_Drv.AK);                                                // 磁力计数据获取
+        xTaskResumeAll();                                                             // 解挂调度器
         SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_Free_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
         xTaskNotifyGive(Sensor_Data_Proc_TH);                                         // 通知任务
         vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);                   // 2ms执行一次
@@ -161,12 +180,9 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
         ICM_Up_DrvBuf_To_SrcDrv(Sensor_Drv.ICM, &ICM_Drv_Buf); // ICM42688维护【源结构体】
         AK_Up_DrvBuf_To_SrcDrv(Sensor_Drv.AK, &AK_Drv_Buf);    // AK09911C维护【源结构体】
         /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_PITCH_OFFSET], &ICM_Drv_Buf.ICM_Value.Pitch, sizeof(float));
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_ROLL_OFFSET], &ICM_Drv_Buf.ICM_Value.Roll, sizeof(float));
-        /* 把欧拉角数据拷贝一份给PID控制使用 */
-        Share_Data.Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
-        Share_Data.Roll = ICM_Drv_Buf.ICM_Value.Roll;
-        Share_Data.Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
+        Share_Data.Sensor_Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
+        Share_Data.Sensor_Roll = ICM_Drv_Buf.ICM_Value.Roll;
+        Share_Data.Sensor_Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
         xTaskResumeAll(); // 解挂调度器
     }
 }
@@ -178,27 +194,60 @@ static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
  */
 static void NRF_Rece_FreeRTOSTask(void *arg)
 {
-    static NRF24L01_Pack_t Rx_Buf = {0};                     // 接收数据缓存区
-    static NRF_RemoteCtrl_Data_t Remote_Ctrl_Data_Buf = {0}; // 远程控制数据包缓存区
+    NRF24L01_Pack_t Rx_Buf = {0};             // 接收数据缓存区
+    NRF_RemoteCtrlPayLoad_t RemoteData = {0}; // 控制数据接收缓存
+    Share_Data_t ShareDataTemp = {0};         // 共享数据快照
+    uint8_t Packet_Assembly_Buf[32] = {0};    // 组包缓存区
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，在外部中断中给与
-        /* 最快速度写入AckPayload，130us后芯片回复Ack并且将附带载荷传回 */
-        taskENTER_CRITICAL();
-        USER_NRF_W_TXFIFO(&NRF_DRV, W_TX_ACK_PAYLOAD, Ack_Payload_Buf, sizeof(Ack_Payload_Buf), 0); // 写Ack附带载荷
-        taskEXIT_CRITICAL();
 
-        USER_NRF_ClearITFLAG(&NRF_DRV, RX_DR); // 清除中断标志位，恢复引脚电平
-        USER_NRF_R_RxFIFO_LatestData(&NRF_DRV, &Rx_Buf);
-        if ((Rx_Buf.Data[0] == NRF_DATA_HEAD) && (Rx_Buf.Data[NRF_DATA_SIZE_BYTE - 1] == NRF_DATA_END))
+        vTaskSuspendAll();
+        memcpy(&ShareDataTemp, &Share_Data, sizeof(Share_Data_t));
+        xTaskResumeAll();
+
+        USER_NRF_ClearITFlag(&NRF_Drv.NRF_Driver, RX_DR);
+
+        NRF_Drv.CurReplay = (NRF_ReplayType)((NRF_Drv.CurReplay + 1) % NRF_REPLAYTYPE_NUM); // 取模轮转
+        switch (NRF_Drv.CurReplay)
         {
-            // 发送端直接定义结构体，再用8位指针与sizeof配合将结构体整体打包发送（包含填充字节），避免内存对齐问题，注意要小于32字节
-            memcpy(&Remote_Ctrl_Data_Buf, &Rx_Buf, sizeof(NRF_RemoteCtrl_Data_t));
-            QUEUE_SEND_CHECK(xQueueOverwrite(Remote_Ctrl_Data_QH, &Remote_Ctrl_Data_Buf), QUEUE_SEND_ERR_PROC_DEFAULT); // 将数据发送到队列
+        case Replay_PostureStatus:
+            USER_NRF_Fil_PostureStatusMsg(Packet_Assembly_Buf,
+                                          ShareDataTemp.Sensor_Pitch,
+                                          ShareDataTemp.Sensor_Roll,
+                                          ShareDataTemp.Sensor_Yaw);
+            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver,Packet_Assembly_Buf, NRF_POSTURESTATUS_LEN);
+            break;
+        case Replay_FlightStatus:
+            USER_NRF_Fil_FlightStatusMsg(Packet_Assembly_Buf,
+                                         ShareDataTemp.Throttle,
+                                         ShareDataTemp.LF_MotorDuty,
+                                         ShareDataTemp.LB_MotorDuty,
+                                         ShareDataTemp.RF_MotorDuty,
+                                         ShareDataTemp.RB_MotorDuty,
+                                         ShareDataTemp.Bat);
+            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver,Packet_Assembly_Buf, NRF_FLIGHTSTATUS_LEN);
+            break;
+        case Replay_GPS:
+            USER_NRF_Fil_GPSMsg(Packet_Assembly_Buf, ShareDataTemp.GPS.Latitude,
+                                ShareDataTemp.GPS.Longitude,
+                                ShareDataTemp.GPS.Nshemi,
+                                ShareDataTemp.GPS.Ewhemi);
+            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver,Packet_Assembly_Buf, NRF_GPS_LEN);
+            break;
+        default:
+            break;
         }
-        else
+
+        USER_NRF_R_RxFIFO_LatestData(&NRF_Drv.NRF_Driver,&Rx_Buf);
+        if (USER_NRF_Check_DataVal(Rx_Buf.Data, NRF_REMOTECTRL_LEN) == true)
         {
-            __nrf_rec_head_end_err_proc();
+            USER_NRF_GetRemoteCtrlData(Rx_Buf.Data, &RemoteData);
+            vTaskSuspendAll();
+            Share_Data.Ctrl_Pitch = (float)(RemoteData.Pitch / 100.0f);
+            Share_Data.Ctrl_Roll = (float)(RemoteData.Roll / 100.0f);
+            Share_Data.Throttle = (float)(RemoteData.Throttle / 100.0f);
+            xTaskResumeAll();
         }
     }
 }
@@ -217,14 +266,10 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，在ADC采集完成中断中给与
         xLastWakeTime = xTaskGetTickCount();
         float Bat_Value = USER_ADC_TO_VOLTAGE(USER_GET_ADC_VALUE(ADC_BAT_USE_ADC)); // 获取ADC值后反推实际电压值
-
         vTaskSuspendAll();
         Share_Data.Bat = Bat_Value;
-        memcpy(&Ack_Payload_Buf[ACK_PAYLOAD_BAT_OFFSET], &Bat_Value, sizeof(float)); // 把数据写到Ack缓存区
         xTaskResumeAll();
-
         __low_bat_voltage_proc();
-
         xTaskDelayUntil(&xLastWakeTime, TS_ADC_BAT_TASK);
     }
 }
@@ -289,9 +334,9 @@ static void HeartBeatSend_FreeRTOSTask(void *arg)
         vTaskSuspendAll();
         uint16_t Data_Len = USER_S2E_Fil_HeartBeatMsg(MsgData,
                                                       xTaskGetTickCount(),
-                                                      Share_Data.Pitch,
-                                                      Share_Data.Roll,
-                                                      Share_Data.Yaw,
+                                                      Share_Data.Sensor_Pitch,
+                                                      Share_Data.Sensor_Roll,
+                                                      Share_Data.Sensor_Yaw,
                                                       Share_Data.Bat);
         xTaskResumeAll();
         Hal_USART_FilTxBuf(&USART1_Handle, MsgData, Data_Len, &Msg);
@@ -312,7 +357,7 @@ static void ESP_HeartBeatRece_FreeRTOSTask(void *arg)
     {
         if (xQueueReceive(ESP_HeartBeatProc_QH, &HB_Buf, E2S_HEARTBEAT_TIME) == pdPASS)
         {
-            USER_E2S_GetHeartBeatData(HB_Buf,&Share_Data.ESP_Heart);
+            USER_E2S_GetHeartBeatData(HB_Buf, &Share_Data.ESP_Heart);
             __esp_heartbeat_ok();
         }
         else
@@ -340,11 +385,10 @@ void USER_FreeRTOS_Init(void)
     /* NRF任务 */
     xTaskCreate(NRF_Rece_FreeRTOSTask,
                 "NRF_Task",
-                256,
+                512,
                 NULL,
                 TASK_PRIORITY_NRF_Rece,
                 &NRF_Rece_TH);
-    Remote_Ctrl_Data_QH = xQueueCreate(1, sizeof(NRF_RemoteCtrl_Data_t));
     /* 传感器数据采集任务 */
     xTaskCreate(Sensor_Collection_FreeRTOSTask,
                 "Sensor_CTask",

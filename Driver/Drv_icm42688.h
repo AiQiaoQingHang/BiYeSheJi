@@ -62,12 +62,12 @@
 #define THREE_AXIS_VECTOR_SUM(X, Y, Z) \
     (sqrtf((X) * (X) + (Y) * (Y) + (Z) * (Z)))
 /* 去除最旧值并更新索引 */
-#define REMOVE_OLDEST_VALUE(ICM_Drv, New_Value)                                            \
-    do                                                                                 \
-    {                                                                                  \
+#define REMOVE_OLDEST_VALUE(ICM_Drv, New_Value)                                                \
+    do                                                                                         \
+    {                                                                                          \
         (ICM_Drv)->ICM_Dyna_Para.Var_Buf[(ICM_Drv)->ICM_Dyna_Para.Oldest_Index] = (New_Value); \
-        (ICM_Drv)->ICM_Dyna_Para.Oldest_Index =                                            \
-            ((ICM_Drv)->ICM_Dyna_Para.Oldest_Index + 1) % VARIANCE_BUFFER_SIZE;            \
+        (ICM_Drv)->ICM_Dyna_Para.Oldest_Index =                                                \
+            ((ICM_Drv)->ICM_Dyna_Para.Oldest_Index + 1) % VARIANCE_BUFFER_SIZE;                \
     } while (0)
 #endif
 
@@ -88,10 +88,12 @@ typedef enum
 /* 芯片数据结构体 */
 typedef struct
 {
-    int16_t Pre_GYRO[3];    // 上一次陀螺仪原始数据
-    int16_t Pre_ACCEL[3];   // 上一次加速度计原始数据
-    int16_t GYRO_Bias[3];   // 陀螺仪零偏校准
-    float Yaw, Pitch, Roll; // 欧拉角
+    int16_t Pre_GYRO[3];          // 上一次陀螺仪原始数据
+    int16_t Pre_ACCEL[3];         // 上一次加速度计原始数据
+    int16_t GYRO_Bias[3];         // 陀螺仪零偏校准
+    float Yaw, Pitch, Roll;       // 欧拉角
+    float ax_g, ay_g, az_g;       // 加速度数据【单位：g】
+    float gx_dps, gy_dps, gz_dps; // 陀螺仪数据【单位：°/s】
 } ICM42688_Value_t;
 
 /* 常规数据处理参数结构体 */
@@ -107,19 +109,12 @@ typedef struct
 /* 动态数据处理参数 */
 typedef struct
 {
-#if BASE_STD_DEV_DYNA_MODE_ENABLE == 1
     float Var_Buf[VARIANCE_BUFFER_SIZE]; // 滑动窗口（方差缓存区）
     uint8_t Oldest_Index;                // 最旧数据索引
-    float Std_Dev_Max;                   // 标准差最大值，此值决定何时将滤波系数调到最大，即Dyna_Alpha_Max
-    float Std_Dev_Min;                   // 标准差最小值，0-Var_Min，即死区；此值决定何时将滤波系数调到最小，即Dyna_Alpha_Min
-#endif
-#if BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1
-    float Dyna_Static_Mag_Ref;  // 参考静态模值，此值参考加速度计标准值，例如 4g 量程为 8192LSB
-    float Dyna_DeadZone_Ratio;  // 死区变化率，小于此值不会动态调整
-    float Dyna_Max_Accel_Ratio; // 最大加速度变化率率限制，当变化率为此值时，权重为Dyna_Alpha_Max
-#endif
-    float Dyna_Alpha_Max; // 动态滤波系数最大值,此值越【大】，【高动态】下就越相信陀螺仪
-    float Dyna_Alpha_Min; // 动态滤波系数最小值，此值越【小】，【低动态】下就越相信加速度计
+    float Std_Dev_Max;                   // 标准差最大值，此值决定何时将滤波系数调到最大，即Dyna_Alpha_Max,单位【g】
+    float Std_Dev_Min;                   // 标准差最小值，0-Var_Min，即死区；此值决定何时将滤波系数调到最小，即Dyna_Alpha_Min,单位【g】
+    float Dyna_Alpha_Max;                // 动态滤波系数最大值,此值越【大】，【高动态】下就越相信陀螺仪
+    float Dyna_Alpha_Min;                // 动态滤波系数最小值，此值越【小】，【低动态】下就越相信加速度计
 } ICM42688_Dyna_Para_t;
 #endif
 

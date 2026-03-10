@@ -18,12 +18,7 @@ static void USER_NRF_W_CS(GPIO_Status Status);
 static uint8_t USER_NRF_Swap_Byte(uint8_t Data);
 static void USER_NRF_Delay_us(uint32_t Time_us);
 
-NRF24L01_Driver_t NRF_Drv = {
-    .Delay_us = USER_NRF_Delay_us,
-    .NRF24L01_W_CE = USER_NRF_W_CE,
-    .NRF24L01_W_CS = USER_NRF_W_CS,
-    .SPI_SwapByte_MODE0 = USER_NRF_Swap_Byte,
-};
+U_NRF_Drv_t NRF_Drv = {0};
 
 /**
  * @brief 初始化NRF芯片
@@ -31,35 +26,42 @@ NRF24L01_Driver_t NRF_Drv = {
  */
 void USER_NRF_Init(void)
 {
-    NRF24L01_EnterStandby_1(&NRF_DRV);
-    NRF24L01_SyncStruct_All(&NRF_DRV);
+    NRF_Drv.NRF_Driver.Delay_us = USER_NRF_Delay_us;
+    NRF_Drv.NRF_Driver.NRF24L01_W_CE = USER_NRF_W_CE;
+    NRF_Drv.NRF_Driver.NRF24L01_W_CS = USER_NRF_W_CS;
+    NRF_Drv.NRF_Driver.SPI_SwapByte_MODE0 = USER_NRF_Swap_Byte;
+    NRF_Drv.CurReplay = Replay_PostureStatus;
 
-    NRF24L01_EN_Interrupt(&NRF_DRV, MASK_RX_DR, NRF24L01_ENABLE);   // 接收数据中断使能
-    NRF24L01_EN_Interrupt(&NRF_DRV, MASK_MAX_RT, NRF24L01_DISABLE); // 最大重传中断失能
-    NRF24L01_EN_Interrupt(&NRF_DRV, MASK_TX_DS, NRF24L01_DISABLE);  // 发送数据中断失能
-    NRF24L01_ClearITFLAG(&NRF_DRV,RX_DR);
+    NRF24L01_EnterStandby_1(&NRF_Drv.NRF_Driver);
+    NRF24L01_SyncStruct_All(&NRF_Drv.NRF_Driver);
 
-    NRF24L01_Set_CRCByte(&NRF_DRV, CRC_2_byte);                     // 8位CRC
-    NRF24L01_SetAir_Data_Rate(&NRF_DRV, RF_DR_2Mbps);               // 速率2M
-    NRF24L01_PA_Control(&NRF_DRV, RF_PWR_0dBm);                     // 发送功率
-    NRF24L01_SetFrequencyMHz(&NRF_DRV, 2400);                       // 频道
+    NRF24L01_EN_Interrupt(&NRF_Drv.NRF_Driver, MASK_RX_DR, NRF24L01_ENABLE);   // 接收数据中断使能
+    NRF24L01_EN_Interrupt(&NRF_Drv.NRF_Driver, MASK_MAX_RT, NRF24L01_DISABLE); // 最大重传中断失能
+    NRF24L01_EN_Interrupt(&NRF_Drv.NRF_Driver, MASK_TX_DS, NRF24L01_DISABLE);  // 发送数据中断失能
+    NRF24L01_ClearITFLAG(&NRF_Drv.NRF_Driver,RX_DR);
 
-    NRF24L01_Set_Addr_Width(&NRF_DRV, Address_Width_5);             // 地址长度
+    NRF24L01_Set_CRCByte(&NRF_Drv.NRF_Driver, CRC_2_byte);                     // 8位CRC
+    NRF24L01_SetAir_Data_Rate(&NRF_Drv.NRF_Driver, RF_DR_2Mbps);               // 速率2M
+    NRF24L01_PA_Control(&NRF_Drv.NRF_Driver, RF_PWR_0dBm);                     // 发送功率
+    NRF24L01_SetFrequencyMHz(&NRF_Drv.NRF_Driver, 2400);                       // 频道
+
+    NRF24L01_Set_Addr_Width(&NRF_Drv.NRF_Driver, Address_Width_5);             // 地址长度
     uint8_t Tx_Rx_Addr[5] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    NRF24L01_Set_TxAddr(&NRF_DRV, Tx_Rx_Addr, 5);
-    NRF24L01_Set_RxAddr(&NRF_DRV, RX_ADDR_P0, Tx_Rx_Addr, 5);
+    NRF24L01_Set_TxAddr(&NRF_Drv.NRF_Driver, Tx_Rx_Addr, 5);
+    NRF24L01_Set_RxAddr(&NRF_Drv.NRF_Driver, RX_ADDR_P0, Tx_Rx_Addr, 5);
 
-    NRF24L01_EN_RxAddr(&NRF_DRV,ERX_P0,NRF24L01_ENABLE);
-    NRF24L01_Set_RxNum(&NRF_DRV, RX_PW_P0, NRF_DATA_SIZE_BYTE);
-    NRF24L01_EN_AutoACK(&NRF_DRV,EN_AA_P0,NRF24L01_ENABLE);
-    NRF24L01_EN_DPL(&NRF_DRV,EN_DPL_P0,NRF24L01_ENABLE);
+    NRF24L01_Set_RETR(&NRF_Drv.NRF_Driver,ARD_4000us,ARC_10);
+    NRF24L01_EN_RxAddr(&NRF_Drv.NRF_Driver,ERX_P0,NRF24L01_ENABLE);
+    NRF24L01_Set_RxNum(&NRF_Drv.NRF_Driver, RX_PW_P0, 32);
+    NRF24L01_EN_AutoACK(&NRF_Drv.NRF_Driver,EN_AA_P0,NRF24L01_ENABLE);
+    NRF24L01_EN_DPL(&NRF_Drv.NRF_Driver,EN_DPL_P0,NRF24L01_ENABLE);
 
-    NRF24L01_EN_FEATURE(&NRF_DRV,EN_ACK_PAY_ENABLE,NRF24L01_ENABLE);
-    NRF24L01_EN_FEATURE(&NRF_DRV,EN_DPL_ENABLE,NRF24L01_ENABLE);
+    NRF24L01_EN_FEATURE(&NRF_Drv.NRF_Driver,EN_ACK_PAY_ENABLE,NRF24L01_ENABLE);
+    NRF24L01_EN_FEATURE(&NRF_Drv.NRF_Driver,EN_DPL_ENABLE,NRF24L01_ENABLE);
 
-    NRF24L01_ClearFIFORx(&NRF_DRV); // 清空三级RXFIFO
-    NRF24L01_ClearFIFOTx(&NRF_DRV); // 清空三级TXFIFO
-    NRF24L01_EnterRx(&NRF_DRV);     // 进入接收模式
+    NRF24L01_ClearFIFORx(&NRF_Drv.NRF_Driver); // 清空三级RXFIFO
+    NRF24L01_ClearFIFOTx(&NRF_Drv.NRF_Driver); // 清空三级TXFIFO
+    NRF24L01_EnterRx(&NRF_Drv.NRF_Driver);     // 进入接收模式
 }
 
 /**

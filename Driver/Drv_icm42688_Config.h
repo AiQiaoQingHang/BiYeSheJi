@@ -2,16 +2,24 @@
 #define DRV_ICM42688_CONFIG_H
 
 #define DYNAMIC_COMPLEMENTARY_FILTER_ENABLE 1 // 动态互补滤波开关
+#define VARIANCE_BUFFER_SIZE 7                // 滑动窗口大小（方差缓存区大小）
 
-#if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
-// 自适应互补滤波模式选择
-#define BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE 0 // 基于三轴矢量和自适应互补滤波
-#define BASE_STD_DEV_DYNA_MODE_ENABLE 1               // 基于标准差滑动窗口自适应互补滤波
-#endif
+/* 陀螺仪量程选择 */
+#define GYRO_SENSITIVITY_15_625DPS 2097.2f // 15.625°/s
+#define GYRO_SENSITIVITY_31_25DPS 1048.6f  // 31.25°/s
+#define GYRO_SENSITIVITY_62_5DPS 524.3f    // 62.5°/s
+#define GYRO_SENSITIVITY_125DPS 262.0f     // 125°/s
+#define GYRO_SENSITIVITY_250DPS 131.0f     // 250°/s
+#define GYRO_SENSITIVITY_500DPS 65.5f      // 500°/s
+#define GYRO_SENSITIVITY_1000DPS 32.8f     // 1000°/s
+#define GYRO_SENSITIVITY_2000DPS 16.4f     // 2000°/s
 
-// 标准差滑动窗口自适应互补滤波
-#if BASE_STD_DEV_DYNA_MODE_ENABLE == 1
-#define VARIANCE_BUFFER_SIZE 7 // 滑动窗口大小（方差缓存区大小）
-#endif
+#define GTRO_SENSITIVITY_USE GYRO_SENSITIVITY_1000DPS
+/* 加速度计量程选择 */
+#define ACCEL_SENSITIVITY_2G 16384.0f
+#define ACCEL_SENSITIVITY_4G 8192.0f
+#define ACCEL_SENSITIVITY_8G 4096.0f
+#define ACCEL_SENSITIVITY_16G 2048.0f
 
+#define ACCEL_SENSITIVITY_USE ACCEL_SENSITIVITY_4G
 #endif

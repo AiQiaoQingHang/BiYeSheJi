@@ -12,10 +12,8 @@ extern uint8_t DRIVER_VOID_ERR;    // NRF24L01_Driver_t空指针标志位
 extern uint8_t PRINTF_VOID_ERR;    // 打印函数空指针标志位
 void NRF24L01_ASSERT_Failed(void); // 这个函数需要自己添加内容
 #define NRF24L01_ASSERT(drv)          \
-    do                                \
-    {                                 \
-        if (!(drv))                   \
-        {                             \
+    do {                              \
+        if (!(drv)) {                 \
             DRIVER_VOID_ERR = 1;      \
             NRF24L01_ASSERT_Failed(); \
         }                             \
@@ -23,12 +21,10 @@ void NRF24L01_ASSERT_Failed(void); // 这个函数需要自己添加内容
 
 // 用于打印错误信息，多芯片挂载时可以在drv里的printf函数中加入一些标识，方便查看是哪个芯片出问题
 #define NRF24L01_ERR_PRINT(drv, str)   \
-    do                                 \
-    {                                  \
+    do {                               \
         if (!(drv))                    \
             DRIVER_VOID_ERR = 1;       \
-        else                           \
-        {                              \
+        else {                         \
             if (!((drv)->My_Printf))   \
                 PRINTF_VOID_ERR = 1;   \
             else                       \
@@ -38,30 +34,25 @@ void NRF24L01_ASSERT_Failed(void); // 这个函数需要自己添加内容
 
 /*配置错误处理宏*/
 #define NRF24L01_Config_Err_Proc(drv, Err_Flag, str)                          \
-    do                                                                        \
-    {                                                                         \
+    do {                                                                      \
         (drv)->Config_Err_FLAG = Err_Flag;                                    \
-        if ((drv)->My_Printf != (void *)0)                                    \
-        {                                                                     \
+        if ((drv)->My_Printf != (void *)0) {                                  \
             NRF24L01_ERR_PRINT((drv), str);                                   \
-            if ((drv)->Config_Err_CallBack != (void *)0)                      \
-            {                                                                 \
+            if ((drv)->Config_Err_CallBack != (void *)0) {                    \
                 (drv)->Config_Err_CallBack(drv);                              \
-            }                                                                 \
-            else                                                              \
+            } else                                                            \
                 NRF24L01_ERR_PRINT((drv), "Config_Err_CallBack is NULL\r\n"); \
         }                                                                     \
     } while (0)
 #else
-#define NRF24L01_ASSERT(drv) ((void)0)
-#define NRF24L01_ERR_PRINT(drv, str) ((void)0)
+#define NRF24L01_ASSERT(drv)                         ((void)0)
+#define NRF24L01_ERR_PRINT(drv, str)                 ((void)0)
 #define NRF24L01_Config_Err_Proc(drv, Err_Flag, str) ((void)0)
 #endif
 /*---------------------------------- 结 构 体 同 步 ---------------------------------*/
 #if Status_SYNC
 #define __NRF24L01_SYNC_Struct(drv, Reg_Addr, Reg_Value)        \
-    do                                                          \
-    {                                                           \
+    do {                                                        \
         NRF24L01_SyncStruct_Single((drv), Reg_Addr, Reg_Value); \
         NRF24L01_SyncCheck((drv), Reg_Addr);                    \
     } while (0)
@@ -75,13 +66,13 @@ void NRF24L01_ASSERT_Failed(void); // 这个函数需要自己添加内容
 /*用这个宏定义创建变量，需手动调用状态同步函数*/
 #define NRF24L01_Creat_CtrlBlock(Name, Delay_func, Spi_func, W_CE_func, W_CS_func) \
     NRF24L01_Driver_t Name = {                                                     \
-        .Delay_us = Delay_func,                                                    \
+        .Delay_us           = Delay_func,                                          \
         .SPI_SwapByte_MODE0 = Spi_func,                                            \
-        .NRF24L01_W_CE = W_CE_func,                                                \
-        .NRF24L01_W_CS = W_CS_func,                                                \
-        .MAX_RT_CallBack = ((void *)0),                                            \
-        .TX_DS_CallBack = ((void *)0),                                             \
-        .RX_DR_CallBack = ((void *)0),                                             \
+        .NRF24L01_W_CE      = W_CE_func,                                           \
+        .NRF24L01_W_CS      = W_CS_func,                                           \
+        .MAX_RT_CallBack    = ((void *)0),                                         \
+        .TX_DS_CallBack     = ((void *)0),                                         \
+        .RX_DR_CallBack     = ((void *)0),                                         \
     }
 
 /*接收数结构体*/
@@ -133,8 +124,7 @@ typedef struct
 /*芯片驱动结构体*/
 /*如果挂载了多个芯片，NRF24L01_Driver_t这个结构体实际上决定了使用哪一个NRF24L01芯片*/
 typedef struct NRF24L01_Driver_t NRF24L01_Driver_t;
-struct NRF24L01_Driver_t
-{
+struct NRF24L01_Driver_t {
     // 硬件抽象层
     void (*NRF24L01_W_CE)(GPIO_Status);     // 写CE
     void (*NRF24L01_W_CS)(GPIO_Status);     // 写CS
@@ -177,8 +167,8 @@ void NRF24L01_EnterRx(NRF24L01_Driver_t *drv);                                  
 void NRF24L01_EnterStandby_1(NRF24L01_Driver_t *drv);                                                           // 进入待机模式1
 void NRF24L01_ClearFIFOTx(NRF24L01_Driver_t *drv);                                                              // 清空FIFOTx
 void NRF24L01_ClearFIFORx(NRF24L01_Driver_t *drv);                                                              // 清空FIFORx
-void NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece);                                          // 读Rx_FIFO【静态载荷】【动态载荷】
-void NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece);                               // 获取最新Rx_FIFO的值【静态载荷】【动态载荷】
+uint8_t NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece);                                       // 读Rx_FIFO【静态载荷】【动态载荷】
+uint8_t NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece);                            // 获取最新Rx_FIFO的值【静态载荷】【动态载荷】
 void NRF24L01_W_TxFIFO(NRF24L01_Driver_t *drv, W_TX_Command W_TX, uint8_t *Send, uint8_t size, uint8_t Pipe_X); // 写Tx_FIFO
 void NRF24L01_SendData(NRF24L01_Driver_t *drv);                                                                 // 发送数据
 NRF24L01_FLAG_Status NRF24L01_GetITFLAG(NRF24L01_Driver_t *drv, Reg_STATUS IT_FLAG);                            // 获取中断标志位
@@ -187,6 +177,7 @@ uint8_t NRF24L01_R_RxNum(NRF24L01_Driver_t *drv, Reg_RX_PW RX_PW_Px);           
 uint8_t NRF24L01_GetDataPipe(NRF24L01_Driver_t *drv);                                                           // 获取数据来自哪个管道
 bool NRF24L01_Check_FIFO_Status(NRF24L01_Driver_t *drv, Reg_FIFO_STATUS FIFO_MASK);                             // 检查FIFO状态
 /*---------- 配 置 函 数 ----------*/
+void NRF24L01_Default_Init(NRF24L01_Driver_t *drv);                                                           // 默认初始化
 void NRF24L01_EN_AutoACK(NRF24L01_Driver_t *drv, Reg_EN_AA EN_AA, NRF24L01_Status new_status);                // 使能自动应答
 void NRF24L01_EN_RxAddr(NRF24L01_Driver_t *drv, Reg_EN_RXADDR ERX, NRF24L01_Status new_status);               // 使能接收通道
 void NRF24L01_Set_Addr_Width(NRF24L01_Driver_t *drv, Reg_SETUP_AW Address_Width);                             // 设置地址长度

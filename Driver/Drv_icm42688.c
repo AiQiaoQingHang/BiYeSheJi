@@ -327,7 +327,7 @@ uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t 
  * @brief 解算欧拉角
  *
  * @param Driver 驱动结构体
- * @note 【东北天坐标系】【绕 X 轴 俯仰角】【绕 Y 轴 翻滚角】【绕 Z 轴 偏航角】【机头为 Y 正方向】
+ * @note 【东北天坐标系】【绕 X 轴 俯仰角Pitch】【绕 Y 轴 翻滚角Roll】【绕 Z 轴 偏航角Yaw】【机头为 Y 正方向】
  */
 void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
 {
@@ -336,40 +336,23 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     /* 从缓存区获取数据 */
     memcpy((uint8_t *)ACCEL_Buf, (uint8_t *)&Driver->ICM_Data_Buf[ICM_ACCEL_DATA_OFFSET_8BIT], sizeof(ACCEL_Buf));
     memcpy((uint8_t *)GYRO_Buf, (uint8_t *)&Driver->ICM_Data_Buf[ICM_GYRO_DATA_OFFSET_8BIT], sizeof(GYRO_Buf));
+    /* 对数据换算 */
+    Driver->ICM_Value.ax_g = ACCEL_Buf[0] / ACCEL_SENSITIVITY_USE;
+    Driver->ICM_Value.ay_g = ACCEL_Buf[1] / ACCEL_SENSITIVITY_USE;
+    Driver->ICM_Value.az_g = ACCEL_Buf[2] / ACCEL_SENSITIVITY_USE;
+    Driver->ICM_Value.gx_dps = GYRO_Buf[0] / GTRO_SENSITIVITY_USE;
+    Driver->ICM_Value.gy_dps = GYRO_Buf[1] / GTRO_SENSITIVITY_USE;
+    Driver->ICM_Value.gz_dps = GYRO_Buf[2] / GTRO_SENSITIVITY_USE;
     /*计算【陀螺仪】欧拉角，【Y】轴正方向为前进*/
-    float G_Roll = Driver->ICM_Value.Roll + GYRO_Buf[1] * Driver->ICM_Para.Ts;   // 陀螺仪翻滚角    Y
-    float G_Pitch = Driver->ICM_Value.Pitch + GYRO_Buf[0] * Driver->ICM_Para.Ts; // 陀螺仪俯仰角    X
-    float G_Yaw = Driver->ICM_Value.Yaw + GYRO_Buf[2] * Driver->ICM_Para.Ts;     // 陀螺仪偏航角    Z
+    float G_Roll = Driver->ICM_Value.Roll + Driver->ICM_Value.gy_dps * Driver->ICM_Para.Ts;   // 陀螺仪翻滚角    Y
+    float G_Pitch = Driver->ICM_Value.Pitch + Driver->ICM_Value.gx_dps * Driver->ICM_Para.Ts; // 陀螺仪俯仰角    X
+    float G_Yaw = Driver->ICM_Value.Yaw + Driver->ICM_Value.gz_dps * Driver->ICM_Para.Ts;     // 陀螺仪偏航角    Z
     /*计算【加速度计】欧拉角，重力方向为参考*/
-    float A_Pitch = (atan2f(ACCEL_Buf[1], ACCEL_Buf[2]) * RAD_TO_DEG); // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
-    float A_Roll = (-atan2f(ACCEL_Buf[0], ACCEL_Buf[2]) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
+    float A_Pitch = (atan2f(Driver->ICM_Value.ay_g, Driver->ICM_Value.az_g) * RAD_TO_DEG); // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
+    float A_Roll = (-atan2f(Driver->ICM_Value.ax_g, Driver->ICM_Value.az_g) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
     /*互补滤波*/
-#if BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE && BASE_STD_DEV_DYNA_MODE_ENABLE // 预编译防止同时开启
-#error "ERROR: BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE and BASE_STD_DEV_DYNA_MODE_ENABLE cannot both be Enable!"
-#endif
-
-#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1)                          // 基于三轴矢量和自适应互补滤波
-    float Cur_Magn = THREE_AXIS_VECTOR_SUM(ACCEL_Buf[0], ACCEL_Buf[1], ACCEL_Buf[2]);                                         // 当前三轴矢量和
-    float Cur_Ratio = fabs(Cur_Magn - Driver->ICM_Dyna_Para.Dyna_Static_Mag_Ref) / Driver->ICM_Dyna_Para.Dyna_Static_Mag_Ref; // 当前变化率   （当前模长 - 参考模长）/ 参考模长
-    if (Cur_Ratio < Driver->ICM_Dyna_Para.Dyna_DeadZone_Ratio)
-    {
-        Driver->ICM_Para.Fil_Power = Driver->ICM_Dyna_Para.Dyna_Alpha_Min; // 当前变化率处于死区内，更相信加速度计
-    }
-    else // 变化率大，动态调整系数，使其更相信陀螺仪
-    {
-        Cur_Ratio = fminf(Cur_Ratio, Driver->ICM_Dyna_Para.Dyna_Max_Accel_Ratio); // 限制最大变化率
-        // 将 [0 + Dyna_DeadZone_Ratio, Dyna_Max_Accel_Ratio] 映射到 [Dyna_Alpha_Min, Dyna_Alpha_Max]
-        Driver->ICM_Para.Fil_Power = LINEAR_MAP(0.0f,
-                                                Driver->ICM_Dyna_Para.Dyna_Max_Accel_Ratio,
-                                                Cur_Ratio,
-                                                Driver->ICM_Dyna_Para.Dyna_Alpha_Min,
-                                                Driver->ICM_Dyna_Para.Dyna_Alpha_Max);
-    }
-#endif
-
-#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_STD_DEV_DYNA_MODE_ENABLE == 1) // 基于标准差滑动窗口自适应互补滤波
     /* 标准差计算 */
-    float Cur_Magn = THREE_AXIS_VECTOR_SUM(ACCEL_Buf[0], ACCEL_Buf[1], ACCEL_Buf[2]); // 当前三轴矢量和平方
+    float Cur_Magn = THREE_AXIS_VECTOR_SUM(Driver->ICM_Value.ax_g, Driver->ICM_Value.ay_g, Driver->ICM_Value.gz_dps); // 当前三轴矢量和平方
     REMOVE_OLDEST_VALUE(Driver, Cur_Magn);                                            // 去除最旧值并更新索引
     float Window_Sum = 0.0f;
     for (uint8_t i = 0; i < VARIANCE_BUFFER_SIZE; i++)
@@ -391,12 +374,10 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
                                             Driver->ICM_Dyna_Para.Dyna_Alpha_Max);
     Driver->ICM_Para.Fil_Power = fmaxf(fminf(Driver->ICM_Para.Fil_Power, Driver->ICM_Dyna_Para.Dyna_Alpha_Max),
                                        Driver->ICM_Dyna_Para.Dyna_Alpha_Min); // 限制大小
-#endif
 
     Driver->ICM_Value.Pitch = (G_Pitch * (Driver->ICM_Para.Fil_Power) + (1 - (Driver->ICM_Para.Fil_Power)) * A_Pitch);
     Driver->ICM_Value.Roll = (G_Roll * (Driver->ICM_Para.Fil_Power) + (1 - (Driver->ICM_Para.Fil_Power)) * A_Roll);
     Driver->ICM_Value.Yaw = G_Yaw;
-    // printf("%f,%f\r\n",Driver->ICM_Value.Pitch,Driver->ICM_Para.Fil_Power);
 }
 
 // void Quaternion_Slove_Eular(Quaternion_t *Quat, float Half_T,

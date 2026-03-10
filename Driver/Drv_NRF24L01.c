@@ -241,18 +241,18 @@ void NRF24L01_ClearFIFORx(NRF24L01_Driver_t *drv)
 /********************************************************************
  *简	介：读RXFIFO
  *参	数：缓存区结构体
- *返回值：无
+ *返回值： 数据长度
  *说	明：此函数用于读取RX
  *注	意：缓存区大小要 >= 个数
  *********************************************************************/
-void NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
+uint8_t NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
 {
     NRF24L01_ASSERT(drv);
     uint8_t length = 0; // 数据长度
     /*获取下一个数据来自哪个管道*/
     uint8_t Pipe = NRF24L01_GetDataPipe(drv);
     if (Pipe > 5)
-        return; // RxFIFO内无数据
+        return 0; // RxFIFO内无数据
 /*判断此管道是动态载荷还是静态载荷*/
 #if (Status_SYNC && SYNC_INCLUDE_FEATURE_Reg && SYNC_INCLUDE_DYNPD_Reg)
     if ((drv->NRF_Status.EN_DPL_FLAG) && ((drv->NRF_Status.EN_Pipe_DPL) & (0x01 << Pipe)))
@@ -273,7 +273,7 @@ void NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
     }
     /*判断参数合法*/
     if (length == 0 || length > 32)
-        return;
+        return 0;
     /*更新数据*/
     drv->NRF24L01_W_CS(LOW);
     /*发送命令字节*/
@@ -287,21 +287,24 @@ void NRF24L01_R_RxFIFO(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
     drv->NRF24L01_W_CS(HIGH);
     /*更新通道信息*/
     Rece->pipe = Pipe;
+    return length;
 }
 
 /********************************************************************
  *简	介：读RXFIFO最新数据
  *参	数：缓存区结构体
- *返回值：无
+ *返回值：数据长度
  *说	明：此函数用于读取RX
  *注	意：缓存区大小要 >= 个数
  *********************************************************************/
-void NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
+uint8_t NRF24L01_R_RxFIFO_LatestData(NRF24L01_Driver_t *drv, NRF24L01_Pack_t *Rece)
 {
-    while( ! NRF24L01_Check_FIFO_Status(drv,RX_EMPTY)) // 为空返回true
+    uint8_t length = 0;
+    while (!NRF24L01_Check_FIFO_Status(drv, RX_EMPTY)) // 为空返回true
     {
-    NRF24L01_R_RxFIFO(drv,Rece);
+        length = NRF24L01_R_RxFIFO(drv, Rece);
     }
+    return length;
 }
 
 /********************************************************************
@@ -1140,4 +1143,44 @@ void NRF24L01_SyncStruct_Single(NRF24L01_Driver_t *drv, uint8_t Reg, uint8_t Reg
         break;
 #endif
     }
+}
+
+/**
+ * @brief 默认初始化
+ *
+ */
+void NRF24L01_Default_Init(NRF24L01_Driver_t *drv)
+{
+    NRF24L01_EnterStandby_1(drv);
+#if Status_SYNC
+    NRF24L01_SyncStruct_All(drv);
+#endif
+    NRF24L01_ClearITFLAG(drv, RX_DR);                          // 清除接收数据中断标志位
+    NRF24L01_ClearITFLAG(drv, MAX_RT);                         // 清除最大重传中断标志位
+    NRF24L01_ClearITFLAG(drv, TX_DS);                          // 清除最大重发中断标志位
+    NRF24L01_EN_Interrupt(drv, MASK_RX_DR, NRF24L01_ENABLE);   // 接收数据中断使能
+    NRF24L01_EN_Interrupt(drv, MASK_MAX_RT, NRF24L01_DISABLE); // 最大重传中断失能
+    NRF24L01_EN_Interrupt(drv, MASK_TX_DS, NRF24L01_DISABLE);  // 发送数据中断失能
+
+    NRF24L01_Set_CRCByte(drv, CRC_2_byte);       // 8位CRC
+    NRF24L01_SetAir_Data_Rate(drv, RF_DR_2Mbps); // 速率2M
+    NRF24L01_PA_Control(drv, RF_PWR_0dBm);       // 发送功率
+    NRF24L01_SetFrequencyMHz(drv, 2400);         // 频道
+
+    NRF24L01_Set_Addr_Width(drv, Address_Width_5); // 地址长度
+    uint8_t Tx_Rx_Addr[5] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    NRF24L01_Set_TxAddr(drv, Tx_Rx_Addr, 5);             // 写入发送地址
+    NRF24L01_Set_RxAddr(drv, RX_ADDR_P0, Tx_Rx_Addr, 5); // 写入接收地址
+
+    NRF24L01_EN_RxAddr(drv, ERX_P0, NRF24L01_ENABLE);    // 使能接收通道 0
+    NRF24L01_Set_RxNum(drv, RX_PW_P0, 32);               // 设置接收通道最大字节数
+    NRF24L01_EN_AutoACK(drv, EN_AA_P0, NRF24L01_ENABLE); // 使能自动应答
+    NRF24L01_EN_DPL(drv, EN_DPL_P0, NRF24L01_ENABLE);    // 使能通道 0 动态载荷
+
+    NRF24L01_EN_FEATURE(drv, EN_ACK_PAY_ENABLE, NRF24L01_ENABLE); // 使能ACKPayLoad功能
+    NRF24L01_EN_FEATURE(drv, EN_DPL_ENABLE, NRF24L01_ENABLE);     // 使能动态载荷
+
+    NRF24L01_ClearFIFORx(drv); // 清空三级RXFIFO
+    NRF24L01_ClearFIFOTx(drv); // 清空三级TXFIFO
+    NRF24L01_EnterRx(drv);     // 进入接收模式
 }

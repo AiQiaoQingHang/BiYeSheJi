@@ -41,19 +41,12 @@ void USER_Sensor_Init(void)
     ICM_Drv.ICM_Para.GYRO_Alone_Fil = 0.8f;
     ICM_Drv.ICM_Para.Ts = 0.005f;
     ICM_Drv.Dev_Addr = ICM_Addr;
-#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_VECTOR_RATE_OF_CHANGE_DYNA_MODE_ENABLE == 1)
-    ICM_Drv.ICM_Dyna_Para.Dyna_DeadZone_Ratio = 0.03f,
-    ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Max = 0.8f,
-    ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Min = 0.5f,
-    ICM_Drv.ICM_Dyna_Para.Dyna_Static_Mag_Ref = 8192.0f,
-    ICM_Drv.ICM_Dyna_Para.Dyna_Max_Accel_Ratio = 0.4f,
-#endif
-#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1) && (BASE_STD_DEV_DYNA_MODE_ENABLE == 1)
+#if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1)
     ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Max = 0.95f;
     ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Min = 0.2f;
     ICM_Drv.ICM_Dyna_Para.Oldest_Index = 0;
-    ICM_Drv.ICM_Dyna_Para.Std_Dev_Max = 2000.0f;
-    ICM_Drv.ICM_Dyna_Para.Std_Dev_Min = 100.0f;
+    ICM_Drv.ICM_Dyna_Para.Std_Dev_Max = 1.0f;
+    ICM_Drv.ICM_Dyna_Para.Std_Dev_Min = 0.3f;
 #endif
 
     AK_Drv.IIC_Generate_Start = IIC_GenerateStart;

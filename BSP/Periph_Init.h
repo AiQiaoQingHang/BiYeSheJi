@@ -22,7 +22,7 @@
 #define ESP_USART_RXDMA_USE DMA2_Stream2
 #define ESP_USART_TXDMA_USE DMA2_Stream7
 
-#define PID_EUlAR_TIM_START() TIM_Cmd(PID_Eular_USE_TIM, ENABLE)
+#define PID_EULAR_TIM_START() TIM_Cmd(PID_Eular_USE_TIM, ENABLE)
 #define ADC_BAT_START() ADC_SoftwareStartConv(ADC_BAT_USE_ADC)
 
 // 基于FreeRTOS能管理的中断分配中断优先级，需要使用FromISR系列函数
