@@ -86,6 +86,8 @@ static void Control_FreeRTOSTask(void *arg)
     float Ctrl_Thr = 0.0f;
     float Sensor_Pitch = 0.0f;
     float Sensor_Roll = 0.0f;
+    float Gyro_X = 0.0f;
+    float Gyro_Y = 0.0f;
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，定时器中断里通知任务
@@ -96,19 +98,29 @@ static void Control_FreeRTOSTask(void *arg)
         Ctrl_Thr = Share_Data.Ctrl_Thr;
         Sensor_Pitch = Share_Data.Sensor_Pitch;
         Sensor_Roll = Share_Data.Sensor_Roll;
+        Gyro_X = Sensor_Drv.ICM->ICM_Value.gx_dps;
+        Gyro_Y = Sensor_Drv.ICM->ICM_Value.gy_dps;
         xTaskResumeAll();
 
         /* PID计算 */
-        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Sensor_Drv.ICM->ICM_Value.gx_dps,
+        float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Gyro_X,
                                                                       USER_P_ANGLE_PID_Compute(Sensor_Pitch, Ctrl_Pitch));
-        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Sensor_Drv.ICM->ICM_Value.gy_dps,
+        float R_Angle_Acce_PID_Output = USER_R_ANGLE_ACCE_PID_Compute(Gyro_Y,
                                                                       USER_R_ANGLE_PID_Compute(Sensor_Roll, Ctrl_Roll));
-        /* 油门混合 */
+        /* 单位转换(度/秒 >> 定时器CNT) */
+        P_Angle_Acce_PID_Output *= ANGULAR_VEL_TO_TIMER_COUNT_CONVERSION_FACTOR;
+        R_Angle_Acce_PID_Output *= ANGULAR_VEL_TO_TIMER_COUNT_CONVERSION_FACTOR;
         uint16_t Thr = PERCENT_TO_TIM_COUNT(Ctrl_Thr);
-        USER_Motor_Control(MOTOR_LF, (uint16_t)(Thr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
-        USER_Motor_Control(MOTOR_RF, (uint16_t)(Thr + P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
-        USER_Motor_Control(MOTOR_LB, (uint16_t)(Thr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output));
-        USER_Motor_Control(MOTOR_RB, (uint16_t)(Thr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output));
+        /* 油门混合 */
+        float Motor_LF = (float)Thr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output;
+        float Motor_RF = (float)Thr + P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output;
+        float Motor_LB = (float)Thr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output;
+        float Motor_RB = (float)Thr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output;
+        /* 控制电机 */
+        USER_Motor_Control(MOTOR_LF, (uint16_t)Motor_LF);
+        USER_Motor_Control(MOTOR_RF, (uint16_t)Motor_RF);
+        USER_Motor_Control(MOTOR_LB, (uint16_t)Motor_LB);
+        USER_Motor_Control(MOTOR_RB, (uint16_t)Motor_RB);
         /* 获取四个电机油门百分比 */
         vTaskSuspendAll();
         Share_Data.LB_MotorDuty = MOTOR_GET_LB_PERCENT();
@@ -216,7 +228,7 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
                                           ShareDataTemp.Sensor_Pitch,
                                           ShareDataTemp.Sensor_Roll,
                                           ShareDataTemp.Sensor_Yaw);
-            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver,Packet_Assembly_Buf, NRF_POSTURESTATUS_LEN);
+            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver, Packet_Assembly_Buf, NRF_POSTURESTATUS_LEN);
             break;
         case Replay_FlightStatus:
             USER_NRF_Fil_FlightStatusMsg(Packet_Assembly_Buf,
@@ -226,27 +238,27 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
                                          ShareDataTemp.RF_MotorDuty,
                                          ShareDataTemp.RB_MotorDuty,
                                          ShareDataTemp.Bat);
-            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver,Packet_Assembly_Buf, NRF_FLIGHTSTATUS_LEN);
+            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver, Packet_Assembly_Buf, NRF_FLIGHTSTATUS_LEN);
             break;
         case Replay_GPS:
             USER_NRF_Fil_GPSMsg(Packet_Assembly_Buf, ShareDataTemp.GPS.Latitude,
                                 ShareDataTemp.GPS.Longitude,
                                 ShareDataTemp.GPS.Nshemi,
                                 ShareDataTemp.GPS.Ewhemi);
-            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver,Packet_Assembly_Buf, NRF_GPS_LEN);
+            USER_NRF_W_AckPayLoad(&NRF_Drv.NRF_Driver, Packet_Assembly_Buf, NRF_GPS_LEN);
             break;
         default:
             break;
         }
 
-        USER_NRF_R_RxFIFO_LatestData(&NRF_Drv.NRF_Driver,&Rx_Buf);
+        USER_NRF_R_RxFIFO_LatestData(&NRF_Drv.NRF_Driver, &Rx_Buf);
         if (USER_NRF_Check_DataVal(Rx_Buf.Data, NRF_REMOTECTRL_LEN) == true)
         {
             USER_NRF_GetRemoteCtrlData(Rx_Buf.Data, &RemoteData);
             vTaskSuspendAll();
-            Share_Data.Ctrl_Pitch = (float)(RemoteData.Pitch / 100.0f);
-            Share_Data.Ctrl_Roll = (float)(RemoteData.Roll / 100.0f);
-            Share_Data.Throttle = (float)(RemoteData.Throttle / 100.0f);
+            Share_Data.Ctrl_Pitch = (float)(RemoteData.Pitch / 100.0f);  // 实际控制值
+            Share_Data.Ctrl_Roll = (float)(RemoteData.Roll / 100.0f);    // 实际控制值
+            Share_Data.Throttle = (float)(RemoteData.Throttle / 100.0f); // 百分比
             xTaskResumeAll();
         }
     }
