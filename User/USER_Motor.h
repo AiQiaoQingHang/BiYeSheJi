@@ -10,7 +10,7 @@
 
 #define PWM_MAX_FREQ PWM_MAX_COUNT
 #define TIM_COUNT_TO_PERCENT(CNT) ((float)(CNT) * 100.0f / (float)(PWM_MAX_FREQ))
-#define PERCENT_TO_TIM_COUNT(Percent) ((uint16_t)(((Percent) * PWM_MAX_FREQ) / 100.0f))
+#define PERCENT_TO_TIM_COUNT(Percent) ((uint16_t)(((float)(Percent) * PWM_MAX_FREQ) / 100.0f))
 
 #define MOTOR_GET_LF_PERCENT() TIM_COUNT_TO_PERCENT(TIM_GetCapture1(PWM_USE_TIM))
 #define MOTOR_GET_RF_PERCENT() TIM_COUNT_TO_PERCENT(TIM_GetCapture2(PWM_USE_TIM))

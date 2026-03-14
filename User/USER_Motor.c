@@ -10,65 +10,65 @@
 static PID_Typedef P_Angle_Drv = {
     .Kp = 0.2f,
     .Ki = 0.2f,
-    .Kd = 0x2f,
+    .Kd = 0.2f,
     .dt = 0.005f,
 
-    .OUT_MAX = 700.0f,
-    .OUT_MIN = 0.0f,
+    .OUT_MAX = 100.0f,
+    .OUT_MIN =-100.0f,
 
     .I_Dead_DecayRate = 0.5f,
     .I_Dead_Max = 20.0f,
     .I_Dead_Min = -20.0f,
     .D_Filter_Rate = 0.8f,
-    .First_Run_Flag = false,
+    .First_Run_Flag = true,
     .Weak_I_Rate = 0.5f,
 }; // Pitch外环：角度环
 static PID_Typedef R_Angle_Drv = {
     .Kp = 0.2f,
     .Ki = 0.2f,
-    .Kd = 0x2f,
+    .Kd = 0.2f,
     .dt = 0.005f,
 
-    .OUT_MAX = 700.0f,
-    .OUT_MIN = 0.0f,
+    .OUT_MAX = 100.0f,
+    .OUT_MIN =-100.0f,
 
     .I_Dead_DecayRate = 0.5f,
     .I_Dead_Max = 20.0f,
     .I_Dead_Min = -20.0f,
     .D_Filter_Rate = 0.8f,
-    .First_Run_Flag = false,
+    .First_Run_Flag = true,
     .Weak_I_Rate = 0.5f,
 }; // Roll外环：角度环
 static PID_Typedef P_Angle_Acce_Drv = {
     .Kp = 0.2f,
     .Ki = 0.2f,
-    .Kd = 0x2f,
+    .Kd = 0.2f,
     .dt = 0.005f,
 
-    .OUT_MAX = 700.0f,
-    .OUT_MIN = 0.0f,
+    .OUT_MAX = 10.0f,
+    .OUT_MIN =-10.0f,
 
     .I_Dead_DecayRate = 0.5f,
     .I_Dead_Max = 20.0f,
     .I_Dead_Min = -20.0f,
     .D_Filter_Rate = 0.8f,
-    .First_Run_Flag = false,
+    .First_Run_Flag = true,
     .Weak_I_Rate = 0.5f,
 }; // Pitch内环：角速度环
 static PID_Typedef R_Angle_Acce_Drv = {
     .Kp = 0.2f,
     .Ki = 0.2f,
-    .Kd = 0x2f,
+    .Kd = 0.2f,
     .dt = 0.005f,
 
-    .OUT_MAX = 700.0f,
-    .OUT_MIN = 0.0f,
+    .OUT_MAX = 10.0f,
+    .OUT_MIN =-10.0f,
 
     .I_Dead_DecayRate = 0.5f,
     .I_Dead_Max = 20.0f,
     .I_Dead_Min = -20.0f,
     .D_Filter_Rate = 0.8f,
-    .First_Run_Flag = false,
+    .First_Run_Flag = true,
     .Weak_I_Rate = 0.5f,
 }; // Roll内环：角速度环
 
