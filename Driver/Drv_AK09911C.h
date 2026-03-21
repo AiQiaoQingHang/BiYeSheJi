@@ -8,24 +8,27 @@
 
 /************待完善功能************/
 #define __data_not_ready_proc() (void)0
-#define __data_over_proc()      (void)0
+#define __data_over_proc() (void)0
 /*********************************/
 
-#define AK09911C_DATA_SIZE_8B  6 // 数据大小
+#define AK09911C_DATA_SIZE_8B 6 // 数据大小
 #define AK09911C_DATA_SIZE_16B (AK09911C_DATA_SIZE_8B / 2)
 #define AK_DATA_BUF_SIZE 6
-#define DEG_TO_RAD             0.01745f
+#define DEG_TO_RAD 0.01745f
 
 // 手册给的校准公式，H为寄存器读数，ASA为校准系数
 #define CAL_DATA(H, ASA) (H) * (((float)(ASA) / (128.0f)) + 1.0f)
 
 /* IIC错误检查 */
 #define ERR_CHECK(Driver_Command, IIC_Err)    \
-    do {                                      \
-        if (!(Driver_Command)) {              \
+    do                                        \
+    {                                         \
+        if (!(Driver_Command))                \
+        {                                     \
             Driver->Err_Flag = (IIC_Err);     \
             Driver->IIC_Generate_Stop();      \
-            if (Driver->Err_CallBack) {       \
+            if (Driver->Err_CallBack)         \
+            {                                 \
                 Driver->Err_CallBack(Driver); \
             }                                 \
             return false;                     \
@@ -35,9 +38,11 @@
 /* 交换字节序 */
 #define BYTESWAP_16BIT(data) ((int16_t)((((data) & 0x00FF) << 8) | (((data) & 0xFF00) >> 8)))
 #define BYTESWAP_ARRAY_16BIT(Arr_Ptr_16Bit, Arr_Size_16Bit) \
-    do {                                                    \
+    do                                                      \
+    {                                                       \
         int16_t *Arr = (int16_t *)(Arr_Ptr_16Bit);          \
-        for (uint8_t i = 0; i < (Arr_Size_16Bit); i++) {    \
+        for (uint8_t i = 0; i < (Arr_Size_16Bit); i++)      \
+        {                                                   \
             (Arr)[i] = BYTESWAP_16BIT((Arr)[i]);            \
         }                                                   \
     } while (0)
@@ -80,20 +85,23 @@ typedef struct
     uint8_t Oldest_Index;
 } Sild_Window_t;
 // 更新窗口值
-#define UP_SILD_WINDOW(Sild_Window, New_Value)                                                                             \
-    do {                                                                                                                   \
-        (Sild_Window).Window_Buf[(Sild_Window).Oldest_Index] = (New_Value);                                                \
-        (Sild_Window).Oldest_Index                           = (++(Sild_Window).Oldest_Index) % AK09911C_SILD_WINDOW_SIZE; \
+#define UP_SILD_WINDOW(Sild_Window, New_Value)                                                   \
+    do                                                                                           \
+    {                                                                                            \
+        (Sild_Window).Window_Buf[(Sild_Window).Oldest_Index] = (New_Value);                      \
+        (Sild_Window).Oldest_Index = (++(Sild_Window).Oldest_Index) % AK09911C_SILD_WINDOW_SIZE; \
     } while (0)
 
 // 更新窗口输出
-#define UP_SILD_WINDOW_OUT(Sild_Window, Output_Buf)               \
-    do {                                                          \
-        float Sum_Buf = 0.0f;                                     \
-        for (uint8_t i = 0; i < AK09911C_SILD_WINDOW_SIZE; i++) { \
-            Sum_Buf += (Sild_Window).Window_Buf[i];               \
-        }                                                         \
-        (Output_Buf) = Sum_Buf / AK09911C_SILD_WINDOW_SIZE;       \
+#define UP_SILD_WINDOW_OUT(Sild_Window, Output_Buf)             \
+    do                                                          \
+    {                                                           \
+        float Sum_Buf = 0.0f;                                   \
+        for (uint8_t i = 0; i < AK09911C_SILD_WINDOW_SIZE; i++) \
+        {                                                       \
+            Sum_Buf += (Sild_Window).Window_Buf[i];             \
+        }                                                       \
+        (Output_Buf) = Sum_Buf / AK09911C_SILD_WINDOW_SIZE;     \
     } while (0)
 
 /* 校准结构体 */
@@ -106,7 +114,8 @@ typedef struct
 /* 芯片控制结构体 */
 struct AK09911C_Driver;
 typedef struct AK09911C_Driver AK09911C_Driver_t;
-struct AK09911C_Driver {
+struct AK09911C_Driver
+{
     AK09911C_Value_t AK_Value;
     uint8_t AK_Data_Buf[AK09911C_DATA_SIZE_8B]; // 数据缓存区
     Sild_Window_t X_Sild;                       // X 轴滑动窗口
@@ -136,8 +145,8 @@ void AK09911C_Default_Init(AK09911C_Driver_t *Driver, MODE_SEL Mode); // 默认�
 void AK09911C_SofaReset(AK09911C_Driver_t *Driver);                   // 软件复位
 void AK09911C_Mode_Sel(AK09911C_Driver_t *Driver, MODE_SEL Mode);     // 模式选择
 
-bool AK09911C_UpData(AK09911C_Driver_t *Driver);                                    // 更新数据
-bool AK09911C_UpData_DMA(AK09911C_Driver_t *Driver);                                // DMA更新数据
-void AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_Deg); // 数据处理
+bool AK09911C_UpData(AK09911C_Driver_t *Driver);                                     // 更新数据
+bool AK09911C_UpData_DMA(AK09911C_Driver_t *Driver);                                 // DMA更新数据
+float AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_Deg); // 数据处理
 // uint16_t AK09911C_Cal(AK09911C_Driver_t *Driver, uint16_t num_samples, uint16_t Delay_time_ms);
 #endif

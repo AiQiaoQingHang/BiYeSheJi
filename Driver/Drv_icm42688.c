@@ -380,6 +380,21 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     Driver->ICM_Value.Yaw = G_Yaw;
 }
 
+/**
+ * @brief 获取姿态角
+ * 
+ * @param Driver 驱动实例
+ * @param Pitch Pitch缓存
+ * @param Roll Roll缓存
+ * @param Yaw Yaw缓存
+ */
+void icm42688_GetData(ICM42688_Driver_t *Driver,float *Pitch,float *Roll, float *Yaw)
+{
+    *Pitch = Driver->ICM_Value.Pitch;
+    *Roll = Driver->ICM_Value.Roll;
+    *Yaw = Driver->ICM_Value.Yaw;
+}
+
 // void Quaternion_Slove_Eular(Quaternion_t *Quat, float Half_T,
 //                                    float Ax, float Ay, float Az,
 //                                    float Gx, float Gy, float Gz,

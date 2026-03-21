@@ -183,7 +183,7 @@ void DMA1_Stream0_IRQHandler(void)
     DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
     /* FreeRTOS信号量 */
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xSemaphoreGiveFromISR(ICM_DMA_Free_BH, &xHigherPriorityTaskWoken); // 给予信号量
+    USER_ICM_DMALock_GiveFromISR(&xHigherPriorityTaskWoken);
     portYIELD_FROM_ISR(xHigherPriorityTaskWoken);                      // 判断需不需要触发一次任务切换
   }
 }
@@ -256,13 +256,11 @@ void USART1_IRQHandler(void)
   }
 }
 
-volatile uint8_t Cnt = 0;
 /****************** DMA2中断 ******************/
 void DMA2_Stream7_IRQHandler(void)
 {
   if (DMA_GetITStatus(ESP_USART_TXDMA_USE, DMA_IT_TCIF7) != RESET)
   {
-    Cnt++;
     DMA_ClearITPendingBit(ESP_USART_TXDMA_USE, DMA_IT_TCIF7);
     Hal_USART_TxProcISR(&USART1_Handle);
   }

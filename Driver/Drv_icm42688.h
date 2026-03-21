@@ -163,6 +163,7 @@ void icm42688_ACCEL_GYRO_Fil(ICM42688_Driver_t *Driver);                        
 bool icm42688_DMA_UPData(ICM42688_Driver_t *Driver);                                              // 使用DMA更新全部数据
 uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t Delay_time_ms);   // 平均值校准
 void icm42688_Slove_Eular(ICM42688_Driver_t *Driver);                                             // 解算欧拉角
+void icm42688_GetData(ICM42688_Driver_t *Driver, float *Pitch, float *Roll, float *Yaw);          // 获取姿态角
 // void Quaternion_Slove_Eular(Quaternion_t *Quat, float Half_T,
 //                                    float Ax, float Ay, float Az,
 //                                    float Gx, float Gy, float Gz,

@@ -230,10 +230,11 @@ bool AK09911C_UpData(AK09911C_Driver_t *Driver)
  * @param Driver 驱动实例
  * @param Pitch 俯仰角
  * @param Roll 翻滚角
+ * @return 磁力计的Yaw
  * @note 这里的Pitch和Roll是相对于磁力计的(东北天坐标系)，比如磁力计绕 X轴 转对应六轴绕 Y轴 转，此时就需要参数调用反过来，
  *       正负号由于在函数内部已经将磁力计方向与六轴方向对齐，所以旋转方向是一致的
  */
-void AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_Deg)
+float AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_Deg)
 {
     int16_t *Ptr_16B = (int16_t *)&Driver->AK_Data_Buf; // 指向X数据
     float X_WinOut,Y_WinOut;
@@ -285,4 +286,5 @@ void AK09911C_Data_Proc(AK09911C_Driver_t *Driver, float Pitch_Deg, float Roll_D
     {
         Driver->AK_Value.Yaw += 360.0f;
     }
+    return Driver->AK_Value.Yaw;
 }

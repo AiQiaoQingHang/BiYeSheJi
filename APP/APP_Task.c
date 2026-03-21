@@ -32,8 +32,7 @@
 
 /* Control_FreeRTOSTask */
 static void Control_FreeRTOSTask(void *arg);
-TaskHandle_t Control_TH = NULL;       // 控制任务句柄
-QueueHandle_t ICM_DMA_Free_BH = NULL; // ICM42688的【DMA空闲】二值信号量
+TaskHandle_t Control_TH = NULL; // 控制任务句柄
 
 /* Sensor_Collection_FreeRTOSTask */
 static void Sensor_Collection_FreeRTOSTask(void *arg);
@@ -92,7 +91,7 @@ static void Control_FreeRTOSTask(void *arg)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，定时器中断里通知任务
 
-        vTaskSuspendAll();
+        xSemaphoreTake(Share_Data.Share_DataLock,20);
         Ctrl_Pitch = Share_Data.Ctrl_Pitch;
         Ctrl_Roll = Share_Data.Ctrl_Roll;
         Ctrl_Thr = Share_Data.Ctrl_Thr;
@@ -100,7 +99,7 @@ static void Control_FreeRTOSTask(void *arg)
         Sensor_Roll = Share_Data.Sensor_Roll;
         Gyro_X = Sensor_Drv.ICM->ICM_Value.gx_dps;
         Gyro_Y = Sensor_Drv.ICM->ICM_Value.gy_dps;
-        xTaskResumeAll();
+        xSemaphoreGive(Share_Data.Share_DataLock);
 
         /* PID计算 */
         float P_Angle_Acce_PID_Output = USER_P_ANGLE_ACCE_PID_Compute(Gyro_X,
@@ -122,13 +121,13 @@ static void Control_FreeRTOSTask(void *arg)
         USER_Motor_Control(MOTOR_LB, (uint16_t)Motor_LB);
         USER_Motor_Control(MOTOR_RB, (uint16_t)Motor_RB);
         /* 获取四个电机油门百分比 */
-        vTaskSuspendAll();
+        xSemaphoreTake(Share_Data.Share_DataLock,20);
         Share_Data.Cur_Throttle = TIM_COUNT_TO_PERCENT(Thr);
         Share_Data.LB_MotorDuty = MOTOR_GET_LB_PERCENT();
         Share_Data.LF_MotorDuty = MOTOR_GET_LF_PERCENT();
         Share_Data.RB_MotorDuty = MOTOR_GET_RB_PERCENT();
         Share_Data.RF_MotorDuty = MOTOR_GET_RF_PERCENT();
-        xTaskResumeAll();
+        xSemaphoreGive(Share_Data.Share_DataLock);
     }
 }
 
@@ -143,23 +142,9 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
     while (1)
     {
         xLastWakeTime = xTaskGetTickCount();
-        SEMA_TAKE_CHECK(xSemaphoreTake(ICM_DMA_Free_BH, portMAX_DELAY), SEMA_TAKE_ERR_PROC_DEFAULT); // 等待ICM_DMA空闲
-        USER_ICM_DMA_UpData(Sensor_Drv.ICM);                                                         // 中断里给予信号量
-        if (xSemaphoreTake(ICM_DMA_Free_BH, pdTICKS_TO_MS(3)) != pdTRUE)                             // 等待DMA搬运结束
-        {
-            // ICM_DMA超时
-            /* DMA重新配置 */
-            DMA_ClearITPendingBit(ICM_DMA_USE, DMA_IT_TCIF0);
-            DMA_Cmd(ICM_DMA_USE, DISABLE);
-            DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
-            __icm_dma_timeout_err_proc();
-        }
-        vTaskSuspendAll();                                                            // 挂起调度器
-        USER_AK_UpData(Sensor_Drv.AK);                                                // 磁力计数据获取
-        xTaskResumeAll();                                                             // 解挂调度器
-        SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_Free_BH), SEMA_TAKE_ERR_PROC_DEFAULT); // 给与信号量供下次判断
-        xTaskNotifyGive(Sensor_Data_Proc_TH);                                         // 通知任务
-        vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);                   // 2ms执行一次
+        USER_Sensor_DataUp();
+        xTaskNotifyGive(Sensor_Data_Proc_TH);                       // 通知任务
+        vTaskDelayUntil(&xLastWakeTime, TS_SENSOR_COLLECTION_TASK);
     }
 }
 
@@ -170,33 +155,19 @@ static void Sensor_Collection_FreeRTOSTask(void *arg)
  */
 static void Sensor_Data_Proc_FreeRTOSTask(void *arg)
 {
-    static ICM42688_Driver_t ICM_Drv_Buf = {0};
-    static AK09911C_Driver_t AK_Drv_Buf = {0};
-    memcpy(&ICM_Drv_Buf, Sensor_Drv.ICM, sizeof(ICM42688_Driver_t)); // 从一级传感器拷贝本地快照
-    memcpy(&AK_Drv_Buf, Sensor_Drv.AK, sizeof(AK09911C_Driver_t));
+    float Pitch, Roll, Yaw;
     while (1)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待传感器采集任务通知
-
-        vTaskSuspendAll();                               // 挂起调度器
-        Copy_ICM_CoreData(&ICM_Drv_Buf, Sensor_Drv.ICM); // 拷贝ICM42688快照
-        Copy_AK_CoreData(&AK_Drv_Buf, Sensor_Drv.AK);    // 拷贝AK09911C快照
-        xTaskResumeAll();                                // 解挂调度器
-
         /* 数据处理 */
-        BYTESWAP_ARRAY_16BIT(&ICM_Drv_Buf.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
-        USER_ICM_ACCEL_GYRO_Fil(&ICM_Drv_Buf);                                    // 数据滤波
-        USER_Slove_Eular(&ICM_Drv_Buf, &AK_Drv_Buf);                              // 解算欧拉角
-
+        USER_Sensor_DataProc(&Pitch,&Roll,&Yaw);
         /* 维护源驱动实例 */
-        vTaskSuspendAll();                                     // 挂起调度器
-        ICM_Up_DrvBuf_To_SrcDrv(Sensor_Drv.ICM, &ICM_Drv_Buf); // ICM42688维护【源结构体】
-        AK_Up_DrvBuf_To_SrcDrv(Sensor_Drv.AK, &AK_Drv_Buf);    // AK09911C维护【源结构体】
+        xSemaphoreTake(Share_Data.Share_DataLock,20);
         /* 将欧拉角数据数据复制到Ack附带载荷缓存区 */
-        Share_Data.Sensor_Pitch = ICM_Drv_Buf.ICM_Value.Pitch;
-        Share_Data.Sensor_Roll = ICM_Drv_Buf.ICM_Value.Roll;
-        Share_Data.Sensor_Yaw = ICM_Drv_Buf.ICM_Value.Yaw;
-        xTaskResumeAll(); // 解挂调度器
+        Share_Data.Sensor_Pitch = Pitch;
+        Share_Data.Sensor_Roll = Roll;
+        Share_Data.Sensor_Yaw = Yaw;
+        xSemaphoreGive(Share_Data.Share_DataLock);
     }
 }
 
@@ -215,9 +186,9 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
     {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，在外部中断中给与
 
-        vTaskSuspendAll();
+        xSemaphoreTake(Share_Data.Share_DataLock,20);
         memcpy(&ShareDataTemp, &Share_Data, sizeof(Share_Data_t));
-        xTaskResumeAll();
+        xSemaphoreGive(Share_Data.Share_DataLock);
 
         USER_NRF_ClearITFlag(&NRF_Drv.NRF_Driver, RX_DR);
 
@@ -256,11 +227,11 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
         if (USER_NRF_Check_DataVal(Rx_Buf.Data, NRF_REMOTECTRL_LEN) == true)
         {
             USER_NRF_GetRemoteCtrlData(Rx_Buf.Data, &RemoteData);
-            vTaskSuspendAll();
+            xSemaphoreTake(Share_Data.Share_DataLock,20);
             Share_Data.Ctrl_Pitch = (float)(RemoteData.Pitch / 100.0f);  // 实际控制值
             Share_Data.Ctrl_Roll = (float)(RemoteData.Roll / 100.0f);    // 实际控制值
             Share_Data.Ctrl_Thr = (float)(RemoteData.Throttle / 100.0f); // 百分比
-            xTaskResumeAll();
+            xSemaphoreGive(Share_Data.Share_DataLock);
         }
     }
 }
@@ -279,9 +250,9 @@ static void ADC_Bat_FreeRTOSTask(void *arg)
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // 等待任务通知，在ADC采集完成中断中给与
         xLastWakeTime = xTaskGetTickCount();
         float Bat_Value = USER_ADC_TO_VOLTAGE(USER_GET_ADC_VALUE(ADC_BAT_USE_ADC)); // 获取ADC值后反推实际电压值
-        vTaskSuspendAll();
+        xSemaphoreTake(Share_Data.Share_DataLock,20);
         Share_Data.Bat = Bat_Value;
-        xTaskResumeAll();
+        xSemaphoreGive(Share_Data.Share_DataLock);
         __low_bat_voltage_proc();
         xTaskDelayUntil(&xLastWakeTime, TS_ADC_BAT_TASK);
     }
@@ -344,14 +315,14 @@ static void HeartBeatSend_FreeRTOSTask(void *arg)
     USART_QMsg_t Msg = {0};
     while (1)
     {
-        vTaskSuspendAll();
+        xSemaphoreTake(Share_Data.Share_DataLock,20);
         uint16_t Data_Len = USER_S2E_Fil_HeartBeatMsg(MsgData,
                                                       xTaskGetTickCount(),
                                                       Share_Data.Sensor_Pitch,
                                                       Share_Data.Sensor_Roll,
                                                       Share_Data.Sensor_Yaw,
                                                       Share_Data.Bat);
-        xTaskResumeAll();
+        xSemaphoreGive(Share_Data.Share_DataLock);
         Hal_USART_FilTxBuf(&USART1_Handle, MsgData, Data_Len, &Msg);
         USER_Usart_DMASend(ESP_USART_TXDMA_USE, Msg.Start_Addr, Msg.Data_Len);
         vTaskDelayUntil(&xLastWakeTime, S2E_HEARTBEAT_TIME);
@@ -386,9 +357,8 @@ static void ESP_HeartBeatRece_FreeRTOSTask(void *arg)
  */
 void USER_FreeRTOS_Init(void)
 {
+    Share_Data.Share_DataLock = xSemaphoreCreateMutex();
     /* 控制任务 */
-    ICM_DMA_Free_BH = xSemaphoreCreateBinary();
-    SEMA_GIVE_CHECK(xSemaphoreGive(ICM_DMA_Free_BH), SEMA_GIVE_ERR_PROC_DEFAULT);
     xTaskCreate(Control_FreeRTOSTask,
                 "CTRL_Task",
                 1024,

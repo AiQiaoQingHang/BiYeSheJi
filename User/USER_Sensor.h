@@ -13,6 +13,7 @@ typedef struct
 {
     ICM42688_Driver_t *ICM;
     AK09911C_Driver_t *AK;
+    SemaphoreHandle_t ICM_DMA_Lock;
 } Sensor_Drive_t;
 
 #define ICM_Addr 0x68
@@ -25,51 +26,21 @@ extern Sensor_Drive_t Sensor_Drv;
 
 /***************** 对外函数 *****************/
 void USER_Sensor_Init(void); // 初始化传感器
+void USER_Sensor_DataUp(void);  // 传感器数据更新
+void USER_Sensor_DataProc(float *Pitch,float* Roll,float * Yaw);    // 传感器数据处理
+/***************** 待添加功能 *****************/
+#define __icm_dma_timeout_err_proc() (void)0 // 六轴DMA超时错误处理
 /*******************************************/
 
-/**
- * @brief ICM_DMA更新数据 内联
- * 
- * @param Driver 驱动实例
- * @return true 成功
- * @return false 失败
- */
-static inline bool USER_ICM_DMA_UpData(ICM42688_Driver_t *Driver)
-{
-    return icm42688_DMA_UPData(Driver);
-}
 
 /**
- * @brief ICM数据滤波 内联
- * 
- * @param Driver 驱动实例
+ * @brief 给与ICM_DMA信号量
+ *
+ * @param pxHigherPriorityTaskWoken
  */
-static inline void USER_ICM_ACCEL_GYRO_Fil(ICM42688_Driver_t *Driver)
+static inline void USER_ICM_DMALock_GiveFromISR(BaseType_t *const pxHigherPriorityTaskWoken)
 {
-    icm42688_ACCEL_GYRO_Fil(Driver);
+    xSemaphoreGiveFromISR(Sensor_Drv.ICM_DMA_Lock, pxHigherPriorityTaskWoken); // 给予信号量
 }
 
-/**
- * @brief 解算姿态角 内联
- * 
- * @param ICM_Driver ICM驱动实例
- * @param AK_Driver AK驱动实例
- * @note 偏航角互补滤波在此处校准
- */
-static inline void USER_Slove_Eular(ICM42688_Driver_t *ICM_Driver, AK09911C_Driver_t* AK_Driver)
-{
-    icm42688_Slove_Eular(ICM_Driver);
-    AK09911C_Data_Proc(AK_Driver,ICM_Driver->ICM_Value.Roll,ICM_Driver->ICM_Value.Pitch);  // 注意芯片坐标轴关系
-    ICM_Driver->ICM_Value.Yaw = ((ICM_Driver->ICM_Para.Fil_Power) * (ICM_Driver->ICM_Value.Yaw)) + ((1 - (ICM_Driver->ICM_Para.Fil_Power)) * (AK_Driver->AK_Value.Yaw));
-}
-
-/**
- * @brief 磁力计更新数据 内联
- * 
- * @param Driver 驱动实例
- */
-static inline void USER_AK_UpData(AK09911C_Driver_t *Driver)
-{
-    AK09911C_UpData(Driver);
-}
 #endif
