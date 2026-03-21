@@ -16,13 +16,13 @@ typedef struct
 {
     float Sensor_Pitch, Sensor_Roll, Sensor_Yaw;                            // 传感器姿态角【飞控】
     float Ctrl_Pitch, Ctrl_Roll, Ctrl_Thr;                                  // 控制参数【遥控端】
-    float Throttle, LF_MotorDuty, LB_MotorDuty, RF_MotorDuty, RB_MotorDuty; // 油门占空比【飞控】
+    float Cur_Throttle, LF_MotorDuty, LB_MotorDuty, RF_MotorDuty, RB_MotorDuty; // 油门占空比【飞控】
     float Bat;                                                              // 电池电压【飞控】
     E2S_GPSPayLoad_t GPS;                                                   // GPS数据，由ESP32串口提供
     E2S_HeartBeatPayLoad_t ESP_Heart;                                       // ESP32心跳包
 } Share_Data_t;
 
-#define ANGULAR_VEL_TO_TIMER_COUNT_CONVERSION_FACTOR 50.0f // 内环PID输出单位转换系数(度/秒 >> 定时器CNT)
+#define ANGULAR_VEL_TO_TIMER_COUNT_CONVERSION_FACTOR 25.0f // 内环PID输出单位转换系数(度/秒 >> 定时器CNT)
 
 /***************** 待添加功能 *****************/
 #define __icm_dma_timeout_err_proc() (void)0 // 六轴DMA超时错误处理

@@ -114,8 +114,8 @@ static void Control_FreeRTOSTask(void *arg)
         /* 油门混合 */
         float Motor_LF = (float)Thr + P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output;
         float Motor_RF = (float)Thr + P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output;
-        float Motor_LB = (float)Thr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output;
-        float Motor_RB = (float)Thr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output;
+        float Motor_LB = (float)Thr - P_Angle_Acce_PID_Output + R_Angle_Acce_PID_Output;
+        float Motor_RB = (float)Thr - P_Angle_Acce_PID_Output - R_Angle_Acce_PID_Output;
         /* 控制电机 */
         USER_Motor_Control(MOTOR_LF, (uint16_t)Motor_LF);
         USER_Motor_Control(MOTOR_RF, (uint16_t)Motor_RF);
@@ -123,6 +123,7 @@ static void Control_FreeRTOSTask(void *arg)
         USER_Motor_Control(MOTOR_RB, (uint16_t)Motor_RB);
         /* 获取四个电机油门百分比 */
         vTaskSuspendAll();
+        Share_Data.Cur_Throttle = TIM_COUNT_TO_PERCENT(Thr);
         Share_Data.LB_MotorDuty = MOTOR_GET_LB_PERCENT();
         Share_Data.LF_MotorDuty = MOTOR_GET_LF_PERCENT();
         Share_Data.RB_MotorDuty = MOTOR_GET_RB_PERCENT();
@@ -232,7 +233,7 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
             break;
         case Replay_FlightStatus:
             USER_NRF_Fil_FlightStatusMsg(Packet_Assembly_Buf,
-                                         ShareDataTemp.Throttle,
+                                         ShareDataTemp.Cur_Throttle,
                                          ShareDataTemp.LF_MotorDuty,
                                          ShareDataTemp.LB_MotorDuty,
                                          ShareDataTemp.RF_MotorDuty,
@@ -258,7 +259,7 @@ static void NRF_Rece_FreeRTOSTask(void *arg)
             vTaskSuspendAll();
             Share_Data.Ctrl_Pitch = (float)(RemoteData.Pitch / 100.0f);  // 实际控制值
             Share_Data.Ctrl_Roll = (float)(RemoteData.Roll / 100.0f);    // 实际控制值
-            Share_Data.Throttle = (float)(RemoteData.Throttle / 100.0f); // 百分比
+            Share_Data.Ctrl_Thr = (float)(RemoteData.Throttle / 100.0f); // 百分比
             xTaskResumeAll();
         }
     }
