@@ -151,7 +151,7 @@ uint16_t USER_E2S_GetHeartBeatData(uint8_t *Input, E2S_HeartBeatPayLoad_t *Outpu
  * @return uint16_t 整包数据长度
  */
 uint16_t USER_E2S_Fil_GPSMsg(uint8_t *Input, uint32_t Latitude, uint32_t Longitude, uint32_t Magnetic_Variation,
-                             uint32_t Speed_Kmh, uint8_t Nshemi, uint8_t Ewhemi, uint8_t Magnetic_Dir)
+                             uint16_t Speed_Kmh, uint8_t Nshemi, uint8_t Ewhemi, uint8_t Magnetic_Dir)
 {
     FrameHeader_t *Header = (FrameHeader_t *)Input;
     E2S_GPSPayLoad_t *PayLoad = (E2S_GPSPayLoad_t *)(Input + sizeof(FrameHeader_t));

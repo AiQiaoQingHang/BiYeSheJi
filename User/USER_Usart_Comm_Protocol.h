@@ -80,13 +80,13 @@ typedef struct __attribute__((packed))
     uint32_t Latitude;           // 纬度，比例尺100000
     uint32_t Longitude;          // 经度，比例尺100000
     uint32_t Magnetic_Variation; // 磁偏角，比例尺100
-    uint32_t Speed_Kmh;          // 地面速度，单位Km/h，比例尺100
+    uint16_t Speed_Kmh;          // 地面速度，单位Km/h，比例尺100
     uint8_t Nshemi;              // 南北半球(N/S)
     uint8_t Ewhemi;              // 东西半球(E/W)
     uint8_t Magnetic_Dir;        // 磁偏角方向(E/W)
 } E2S_GPSPayLoad_t;
 uint16_t USER_E2S_Fil_GPSMsg(uint8_t *Input, uint32_t Latitude, uint32_t Longitude, uint32_t Magnetic_Variation,
-                             uint32_t Speed_Kmh, uint8_t Nshemi, uint8_t Ewhemi, uint8_t Magnetic_Dir); // 填充GPS数据
+                             uint16_t Speed_Kmh, uint8_t Nshemi, uint8_t Ewhemi, uint8_t Magnetic_Dir); // 填充GPS数据
 uint16_t USER_E2S_GetGPSData(uint8_t *Input, E2S_GPSPayLoad_t *Output);                                 // 提取GPS数据
 #define U_E2S_GPSDATA_LEN (U_FRAMEHEADER_LEN + U_CHECKSUM_LEN + sizeof(E2S_GPSPayLoad_t))               // ESP32 -> STM32 整个GPS数据包长度
 
