@@ -1,7 +1,7 @@
 /* 官方库及驱动函数 */
 #include "stm32f4xx.h"
 #include "Drv_icm42688.h"
-#include "Drv_AK09911C.h"
+#include "Drv_MMC5983MA.h"
 #include <string.h>
 /* 个人库函数 */
 #include "USER_Sensor.h"
@@ -14,11 +14,11 @@ static bool IIC_SendData(uint8_t Data_Buf);               // 发送【1字节】
 static bool IIC_ReceData(uint8_t *Buf, bool IS_NACK);     // 接收数据
 static bool IIC_GenerateStop(void);                       // 发送停止位
 static void ICM_IIC_Err_CallBack(ICM42688_Driver_t *Drv); // ICM 错误处理
-static void AK_IIC_Err_CallBack(AK09911C_Driver_t *Drv);  // AK 错误处理
+static void MMC_IIC_Err_CallBack(MMC_Driver_t *Drv);      // MMC 错误处理
 static void USER_ICM_DMA_Start(void);                     // 启动DMA
 static void USER_ICM_Delay_ms(uint32_t Time_ms);          // 毫秒延迟
 
-static AK09911C_Driver_t AK_Drv = {0};
+static MMC_Driver_t MMC_Drv = {0};
 static ICM42688_Driver_t ICM_Drv = {0};
 Sensor_Drive_t Sensor_Drv = {0}; // 顶层传感器
 
@@ -49,21 +49,21 @@ void USER_Sensor_Init(void)
     ICM_Drv.ICM_Dyna_Para.Std_Dev_Min = 0.3f;
 #endif
 
-    AK_Drv.IIC_Generate_Start = IIC_GenerateStart;
-    AK_Drv.IIC_Generate_Stop = IIC_GenerateStop;
-    AK_Drv.IIC_Rece_Data = IIC_ReceData;
-    AK_Drv.IIC_Send_Data = IIC_SendData;
-    AK_Drv.IIC_Send_Dev_Addr = IIC_SendAddr;
-    AK_Drv.Delay_ms = USER_ICM_Delay_ms;
-    AK_Drv.Err_CallBack = AK_IIC_Err_CallBack;
-    AK_Drv.Dev_Addr = AK_Addr;
+    MMC_Drv.IIC_Generate_Start = IIC_GenerateStart;
+    MMC_Drv.IIC_Generate_Stop = IIC_GenerateStop;
+    MMC_Drv.IIC_Rece_Data = IIC_ReceData;
+    MMC_Drv.IIC_Send_Data = IIC_SendData;
+    MMC_Drv.IIC_Send_Dev_Addr = IIC_SendAddr;
+    MMC_Drv.Delay_ms = USER_ICM_Delay_ms;
+    MMC_Drv.Err_CallBack = MMC_IIC_Err_CallBack;
+    MMC_Drv.Dev_Addr = MMC_Addr;
 
     Sensor_Drv.ICM = &ICM_Drv;
-    Sensor_Drv.AK = &AK_Drv;
+    Sensor_Drv.MMC = &MMC_Drv;
     ICM_DMA_Init(); // DMA地址需在一级传感器内地址有效才能确保绑定地址成功
     Sensor_Drv.ICM_DMA_Lock = xSemaphoreCreateBinary();
     icm42688_Default_Init(Sensor_Drv.ICM);
-    AK09911C_Default_Init(Sensor_Drv.AK, Con_4_Mode);
+    MMC_DefaultInit_Continues(Sensor_Drv.MMC);
 }
 
 /**
@@ -84,9 +84,9 @@ void USER_Sensor_DataUp()
         __icm_dma_timeout_err_proc();
         xSemaphoreGive(Sensor_Drv.ICM_DMA_Lock); // 给与信号量供下次判断
     }
-    vTaskSuspendAll();              // 挂起调度器
-    AK09911C_UpData(Sensor_Drv.AK); // 磁力计数据获取
-    xTaskResumeAll();               // 解挂调度器
+    vTaskSuspendAll(); // 挂起调度器
+    MMC_M_DataUp(Sensor_Drv.MMC, DataLenMode_18Bit, 10);
+    xTaskResumeAll(); // 解挂调度器
 }
 
 /**
@@ -105,14 +105,11 @@ void USER_Sensor_DataProc(float *Pitch, float *Roll, float *Yaw)
     BYTESWAP_ARRAY_16BIT(&ICM_Buf.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
     icm42688_ACCEL_GYRO_Fil(&ICM_Buf);
     icm42688_Slove_Eular(&ICM_Buf);
-    AK09911C_Data_Proc(Sensor_Drv.AK,
-                       ICM_Buf.ICM_Value.Pitch,
-                       ICM_Buf.ICM_Value.Roll); // 注意芯片坐标轴关系
-    *Pitch = ICM_Buf.ICM_Value.Pitch;
+    MMC_Data_Proc(Sensor_Drv.MMC, DataLenMode_18Bit);
+    *Yaw = ((ICM_Buf.ICM_Para.Fil_Power) * (ICM_Buf.ICM_Value.Yaw)) + // 此处AK无锁
+           ((1 - (ICM_Buf.ICM_Para.Fil_Power)) * (Sensor_Drv.MMC->MMC_Value.Yaw));
     *Roll = ICM_Buf.ICM_Value.Roll;
-*Yaw = ((ICM_Buf.ICM_Para.Fil_Power) * (ICM_Buf.ICM_Value.Yaw)) +   // 此处AK无锁
-       ((1 - (ICM_Buf.ICM_Para.Fil_Power)) * (Sensor_Drv.AK->AK_Value.Yaw));
-
+    *Pitch = ICM_Buf.ICM_Value.Pitch;
     memcpy(&Sensor_Drv.ICM->ICM_Value, &ICM_Buf.ICM_Value, sizeof(ICM42688_Value_t)); // 此处数据无锁，暂无其他任务访问
     memcpy(&Sensor_Drv.ICM->ICM_Para, &ICM_Buf.ICM_Para, sizeof(ICM42688_Para_t));
 #if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
@@ -278,7 +275,7 @@ static void ICM_IIC_Err_CallBack(ICM42688_Driver_t *Drv)
  *
  * @param Err 错误标志位
  */
-static void AK_IIC_Err_CallBack(AK09911C_Driver_t *Drv)
+static void MMC_IIC_Err_CallBack(MMC_Driver_t *Drv)
 {
     /* 配置为推挽输出，强制拉高总线 */
     GPIOB->BSRRL = (1 << 6) | (1 << 7);

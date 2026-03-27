@@ -2,7 +2,7 @@
 #define ICM42688_USE_H
 
 #include "Drv_icm42688.h"
-#include "Drv_AK09911C.h"
+#include "Drv_MMC5983MA.h"
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -12,26 +12,25 @@
 typedef struct
 {
     ICM42688_Driver_t *ICM;
-    AK09911C_Driver_t *AK;
+    MMC_Driver_t *MMC;
     SemaphoreHandle_t ICM_DMA_Lock;
 } Sensor_Drive_t;
 
 #define ICM_Addr 0x68
 #define ICM_DATA_SIZE ICM_DATA_BUF_SIZE // 读取数据长度，用于DMA
 
-#define AK_Addr 0x0C
+#define MMC_Addr 0x30
 #define AK_DATA_SIZE AK_DATA_BUF_SIZE
 
 extern Sensor_Drive_t Sensor_Drv;
 
 /***************** 对外函数 *****************/
-void USER_Sensor_Init(void); // 初始化传感器
-void USER_Sensor_DataUp(void);  // 传感器数据更新
-void USER_Sensor_DataProc(float *Pitch,float* Roll,float * Yaw);    // 传感器数据处理
+void USER_Sensor_Init(void);                                      // 初始化传感器
+void USER_Sensor_DataUp(void);                                    // 传感器数据更新
+void USER_Sensor_DataProc(float *Pitch, float *Roll, float *Yaw); // 传感器数据处理
 /***************** 待添加功能 *****************/
 #define __icm_dma_timeout_err_proc() (void)0 // 六轴DMA超时错误处理
 /*******************************************/
-
 
 /**
  * @brief 给与ICM_DMA信号量

@@ -2,7 +2,6 @@
 #define TASK_UESR_H
 
 #include "Drv_icm42688.h"
-#include "Drv_AK09911C.h"
 #include "USER_ESP_USART.h"
 #include "USER_Usart_Comm_Protocol.h"
 #include "USER_NRF_Comm_Protocol.h"
