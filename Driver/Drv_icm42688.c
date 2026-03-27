@@ -348,12 +348,12 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     float G_Pitch = Driver->ICM_Value.Pitch + Driver->ICM_Value.gx_dps * Driver->ICM_Para.Ts; // 陀螺仪俯仰角    X
     float G_Yaw = Driver->ICM_Value.Yaw + Driver->ICM_Value.gz_dps * Driver->ICM_Para.Ts;     // 陀螺仪偏航角    Z
     /*计算【加速度计】欧拉角，重力方向为参考*/
-    float A_Pitch = (atan2f(Driver->ICM_Value.ay_g, Driver->ICM_Value.az_g) * RAD_TO_DEG); // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
-    float A_Roll = (-atan2f(Driver->ICM_Value.ax_g, Driver->ICM_Value.az_g) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
+    float A_Pitch = (atan2f(Driver->ICM_Value.ay_g, Driver->ICM_Value.az_g) * RAD_TO_DEG);                                                                                   // 加速度计俯仰角   X       y/z     180/pi=57.2958弧度到角度
+    float A_Roll = (-atan2f(Driver->ICM_Value.ax_g, sqrtf(Driver->ICM_Value.az_g * Driver->ICM_Value.az_g + Driver->ICM_Value.ay_g * Driver->ICM_Value.ay_g)) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
     /*互补滤波*/
     /* 标准差计算 */
     float Cur_Magn = THREE_AXIS_VECTOR_SUM(Driver->ICM_Value.ax_g, Driver->ICM_Value.ay_g, Driver->ICM_Value.gz_dps); // 当前三轴矢量和平方
-    REMOVE_OLDEST_VALUE(Driver, Cur_Magn);                                            // 去除最旧值并更新索引
+    REMOVE_OLDEST_VALUE(Driver, Cur_Magn);                                                                            // 去除最旧值并更新索引
     float Window_Sum = 0.0f;
     for (uint8_t i = 0; i < VARIANCE_BUFFER_SIZE; i++)
     {
@@ -382,13 +382,13 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
 
 /**
  * @brief 获取姿态角
- * 
+ *
  * @param Driver 驱动实例
  * @param Pitch Pitch缓存
  * @param Roll Roll缓存
  * @param Yaw Yaw缓存
  */
-void icm42688_GetData(ICM42688_Driver_t *Driver,float *Pitch,float *Roll, float *Yaw)
+void icm42688_GetData(ICM42688_Driver_t *Driver, float *Pitch, float *Roll, float *Yaw)
 {
     *Pitch = Driver->ICM_Value.Pitch;
     *Roll = Driver->ICM_Value.Roll;
