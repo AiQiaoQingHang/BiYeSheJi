@@ -460,7 +460,7 @@ bool MMC_T_DataUp(MMC_Driver_t *Driver, uint8_t RetryCnt)
 void MMC_Data_Proc(MMC_Driver_t *Driver, MMC_DataLen_Mode DataLen)
 {
     /* 获取数据 */
-    if (DataLen == MMC_M_DATALEN_16BIT) {
+    if (DataLen == DataLenMode_16Bit) {
         uint16_t X_Data, Y_Data, Z_Data;
         X_Data                 = MMC_GET_X_16BIT(Driver->MMC_RawData);
         Y_Data                 = MMC_GET_Y_16BIT(Driver->MMC_RawData);
