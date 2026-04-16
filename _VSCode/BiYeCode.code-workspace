@@ -35,7 +35,9 @@
             "editor.tabSize": 4,
             "editor.autoIndent": "advanced"
         },
-        "cortex-debug.variableUseNaturalFormat": true
+        "cortex-debug.variableUseNaturalFormat": true,
+        "trae.tab.enableRename": false,
+        "trae.tab.enableAutoImport": false
     },
     "extensions": {
         "recommendations": [

@@ -34,6 +34,7 @@
 #include "USER_NRF24L01.h"
 #include "USER_Sensor.h"
 #include "USER_ESP_USART.h"
+#include "OS.h"
 /** @addtogroup Template_Project
  * @{
  */
@@ -182,9 +183,7 @@ void DMA1_Stream0_IRQHandler(void)
     DMA_Cmd(ICM_DMA_USE, DISABLE);
     DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
     /* FreeRTOS信号量 */
-    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    USER_ICM_DMALock_GiveFromISR(&xHigherPriorityTaskWoken);
-    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);                      // 判断需不需要触发一次任务切换
+    USER_ICM_DMALock_GiveFromISR();
   }
 }
 
@@ -195,9 +194,7 @@ void EXTI4_IRQHandler(void)
   {
     EXTI_ClearITPendingBit(EXTI_Line4);
     /* FreeRTOS任务通知 */
-    BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
-    vTaskNotifyGiveFromISR(NRF_Rece_TH, &pxHigherPriorityTaskWoken); // 通知任务
-    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken);                   // 判断需不需要触发一次任务切换
+    OS_TaskNotifyGiveFromISR(NRF_Rece_TH);
   }
 }
 
@@ -208,9 +205,7 @@ void TIM7_IRQHandler(void)
   {
     TIM_ClearITPendingBit(PID_Eular_USE_TIM, TIM_IT_Update);
     /* FreeRTOS任务通知 */
-    BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
-    vTaskNotifyGiveFromISR(Control_TH, &pxHigherPriorityTaskWoken); // 通知任务
-    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken);                  // 判断需不需要触发一次任务切换
+    OS_TaskNotifyGiveFromISR(Control_TH);
   }
 }
 
@@ -221,9 +216,7 @@ void ADC_IRQHandler(void)
   {
     ADC_ClearITPendingBit(ADC_BAT_USE_ADC, ADC_IT_EOC);
     /* FreeRTOS任务通知 */
-    BaseType_t pxHigherPriorityTaskWoken = pdFALSE;
-    vTaskNotifyGiveFromISR(ADC_Bat_TH, &pxHigherPriorityTaskWoken); // 通知任务
-    portYIELD_FROM_ISR(pxHigherPriorityTaskWoken);                  // 判断需不需要触发一次任务切换
+    OS_TaskNotifyGiveFromISR(ADC_Bat_TH);
   }
 }
 
@@ -249,10 +242,7 @@ void USART1_IRQHandler(void)
     DMA_SetCurrDataCounter(ESP_USART_RXDMA_USE, ESP_USART_RXDMA_COUNT);
     DMA_Cmd(ESP_USART_RXDMA_USE, ENABLE);
     /* 发送消息到队列 */
-    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xQueueSendFromISR(ESP_UsartRx_Msg_QH, &Msg, &xHigherPriorityTaskWoken);
-    /* 触发上下文切换 */
-    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+    OS_QueueSendFromISR(ESP_UsartRx_Msg_QH, &Msg);
   }
 }
 

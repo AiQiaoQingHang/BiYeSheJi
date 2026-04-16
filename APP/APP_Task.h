@@ -7,9 +7,7 @@
 #include "USER_NRF_Comm_Protocol.h"
 #include <stdint.h>
 #include <string.h>
-#include "FreeRTOS.h"
-#include "task.h"
-#include "semphr.h"
+#include "OS.h"
 // 任务共享数据
 typedef struct
 {
@@ -19,7 +17,7 @@ typedef struct
     float Bat;                                                                  // 电池电压【飞控】
     E2S_GPSPayLoad_t GPS;                                                       // GPS数据，由ESP32串口提供
     E2S_HeartBeatPayLoad_t ESP_Heart;                                           // ESP32心跳包
-    SemaphoreHandle_t Share_DataLock;                                           // 数据锁
+    OS_SemHandle_t Share_DataLock;                                           // 数据锁
 } Share_Data_t;
 
 #define ANGULAR_VEL_TO_TIMER_COUNT_CONVERSION_FACTOR 25.0f // 内环PID输出单位转换系数(度/秒 >> 定时器CNT)
@@ -33,56 +31,15 @@ typedef struct
 #define ACK_PAYLOAD_PITCH_OFFSET 0 // Ack附带载荷缓存区Ack_Payload_Buf中Pitch数据的偏移
 #define ACK_PAYLOAD_ROLL_OFFSET 4  // Ack附带载荷缓存区Ack_Payload_Buf中Roll数据的偏移
 #define ACK_PAYLOAD_BAT_OFFSET 8   // Ack附带载荷缓存区Ack_Payload_Buf中电池数据的偏移
-/*************** 默认错误处理接口 ***************/
-#define QUEUE_REC_ERR_PROC_DEFAULT (void)0  // 队列接收默认错误处理
-#define QUEUE_SEND_ERR_PROC_DEFAULT (void)0 // 队列发送默认错误处理
-#define SEMA_TAKE_ERR_PROC_DEFAULT (void)0  // 信号量获取默认错误处理
-#define SEMA_GIVE_ERR_PROC_DEFAULT (void)0  // 信号量返还默认错误处理
-/********** FreeRTOS部分函数错误检查宏 **********/
-#define QUEUE_REC_CHECK(Command, Err_Action) \
-    do                                       \
-    {                                        \
-        if ((Command) == pdFALSE)            \
-        {                                    \
-            (Err_Action);                    \
-        }                                    \
-    } while (0)
-
-#define QUEUE_SEND_CHECK(Command, Err_Action) \
-    do                                        \
-    {                                         \
-        if ((Command) == pdFALSE)             \
-        {                                     \
-            (Err_Action);                     \
-        }                                     \
-    } while (0)
-
-#define SEMA_TAKE_CHECK(Command, Err_Action) \
-    do                                       \
-    {                                        \
-        if ((Command) == pdFALSE)            \
-        {                                    \
-            (Err_Action);                    \
-        }                                    \
-    } while (0)
-
-#define SEMA_GIVE_CHECK(Command, Err_Action) \
-    do                                       \
-    {                                        \
-        if ((Command) == pdFALSE)            \
-        {                                    \
-            (Err_Action);                    \
-        }                                    \
-    } while (0)
 /***************** 控制任务 *****************/
 #define TASK_PRIORITY_CONTROL (configMAX_PRIORITIES - 1)
-extern TaskHandle_t Control_TH;       // 控制任务句柄
-extern QueueHandle_t ICM_DMA_Free_BH; // ICM传感器【DMA空闲】二值信号量句柄
+extern OS_TaskHandle_t Control_TH;       // 控制任务句柄
+extern OS_QueueHandle_t ICM_DMA_Free_BH; // ICM传感器【DMA空闲】二值信号量句柄
 
 /************** NRF数据接收任务 **************/
 #define TASK_PRIORITY_NRF_Rece (configMAX_PRIORITIES - 2)
-extern TaskHandle_t NRF_Rece_TH;          // NRF任务句柄
-extern QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
+extern OS_TaskHandle_t NRF_Rece_TH;          // NRF任务句柄
+extern OS_QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
 
 /************* 传感器数据采集任务 *************/
 #define TASK_PRIORITY_SENSOR_COLLECTION (configMAX_PRIORITIES - 3)
@@ -94,11 +51,11 @@ extern QueueHandle_t Remote_Ctrl_Data_QH; // 遥控器控制数据队列
 /************** 电池电压采集任务 **************/
 #define TASK_PRIORITY_ADC_BAT (configMAX_PRIORITIES - 5)
 #define TS_ADC_BAT_TASK pdMS_TO_TICKS(200) // 任务执行间隔，采样间隔
-extern TaskHandle_t ADC_Bat_TH;            // 电池电压采集任务句柄
+extern OS_TaskHandle_t ADC_Bat_TH;            // 电池电压采集任务句柄
 
 /*********** ESP串口数据接收任务 **********/
 #define TASK_PRIORITY_ESP_USARTRX (configMAX_PRIORITIES - 2)
-extern QueueHandle_t ESP_UsartRx_Msg_QH;
+extern OS_QueueHandle_t ESP_UsartRx_Msg_QH;
 
 /************* ESP串口数据处理任务 *************/
 #define TASK_PRIORITY_ESP_USARTPROC (configMAX_PRIORITIES - 5)

@@ -2,11 +2,8 @@
 #include "stm32f4xx.h"
 #include <string.h>
 #include "Drv_NRF24L01.h"
-/* FreeRTOS库函数 */
-#include "FreeRTOS.h"
-#include "task.h"
-#include "semphr.h"
 /* 个人库函数 */
+#include "OS.h"
 #include "USER_NRF24L01.h"
 #include "USER_Delay.h"
 #include "Periph_Init.h"

@@ -1,10 +1,8 @@
 /* 官方库及驱动函数 */
 #include "stm32f4xx.h"
 #include <stdbool.h>
-/* FreeRTOS库函数 */
-#include "FreeRTOS.h"
-#include "task.h"
 /* 个人库函数 */
+#include "OS.h"
 #include "USER_Sensor.h"
 #include "Periph_Init.h"
 #include "USER_Delay.h"
@@ -21,7 +19,7 @@ int main()
     USER_FreeRTOS_Init();
     PID_EULAR_TIM_START();
     /* 开启调度器 */
-    vTaskStartScheduler();
+    OS_SCHEDULER_START();
     /* 下面正常不会执行到 */
     while (1)
     {

@@ -5,6 +5,7 @@
 #include "Drv_IICBus.h"
 #include <string.h>
 /* 个人库函数 */
+#include "OS.h"
 #include "USER_Sensor.h"
 #include "Periph_Init.h"
 #include "USER_Delay.h"
@@ -66,7 +67,7 @@ void USER_Sensor_Init(void)
     Sensor_Drv.ICM = &ICM_Drv;
     Sensor_Drv.MMC = &MMC_Drv;
     ICM_DMA_Init(); // DMA地址需在一级传感器内地址有效才能确保绑定地址成功
-    Sensor_Drv.ICM_DMA_Lock = xSemaphoreCreateBinary();
+    OS_SemBinaryCreate(&Sensor_Drv.ICM_DMA_Lock);
     /* 传感器初始化 */
     icm42688_Default_Init(Sensor_Drv.ICM);
     MMC_DefaultInit_Continues(Sensor_Drv.MMC);
@@ -78,9 +79,9 @@ void USER_Sensor_Init(void)
  */
 void USER_Sensor_DataUp()
 {
-    xSemaphoreTake(Sensor_Drv.ICM_DMA_Lock, 20);                             // 等待ICM_DMA空闲
+    OS_SemTake(Sensor_Drv.ICM_DMA_Lock, pdMS_TO_TICKS(20));                             // 等待ICM_DMA空闲
     icm42688_DMA_UPData(Sensor_Drv.ICM);                                     // 中断里给予信号量
-    if (xSemaphoreTake(Sensor_Drv.ICM_DMA_Lock, pdTICKS_TO_MS(3)) != pdTRUE) // 等待DMA搬运结束
+    if (OS_SemTake(Sensor_Drv.ICM_DMA_Lock, pdMS_TO_TICKS(3)) != OS_ERR_OK) // 等待DMA搬运结束
     {
         // ICM_DMA超时
         /* DMA重新配置 */
@@ -88,9 +89,9 @@ void USER_Sensor_DataUp()
         DMA_Cmd(ICM_DMA_USE, DISABLE);
         DMA_SetCurrDataCounter(ICM_DMA_USE, ICM_DATA_SIZE);
         __icm_dma_timeout_err_proc();
-        xSemaphoreGive(Sensor_Drv.ICM_DMA_Lock); // 给与信号量供下次判断
+        OS_SemGive(Sensor_Drv.ICM_DMA_Lock); // 给与信号量供下次判断
     }
-    vTaskSuspendAll(); // 挂起调度器
+    OS_SUSPEND_ALL(); // 挂起调度器
     MMC_M_DataUp(Sensor_Drv.MMC, DataLenMode_18Bit, 10);
     xTaskResumeAll(); // 解挂调度器
 }
@@ -105,9 +106,9 @@ void USER_Sensor_DataUp()
 void USER_Sensor_DataProc(float *Pitch, float *Roll, float *Yaw)
 {
     ICM42688_Driver_t ICM_Buf = {0};
-    xSemaphoreTake(Sensor_Drv.ICM_DMA_Lock, 20); // 等待ICM_DMA空闲
+    OS_SemTake(Sensor_Drv.ICM_DMA_Lock, pdMS_TO_TICKS(20)); // 等待ICM_DMA空闲
     memcpy(&ICM_Buf, Sensor_Drv.ICM, sizeof(ICM42688_Driver_t));
-    xSemaphoreGive(Sensor_Drv.ICM_DMA_Lock);
+    OS_SemGive(Sensor_Drv.ICM_DMA_Lock);
     BYTESWAP_ARRAY_16BIT(&ICM_Buf.ICM_Data_Buf, ICM_ALL_DATA_SIZE_16BIT); // 交换字节序
     icm42688_ACCEL_GYRO_Fil(&ICM_Buf);
     icm42688_Slove_Eular(&ICM_Buf);
@@ -284,7 +285,7 @@ static void IIC_Err_CallBack(Drv_IICBus_t *Drv)
  */
 bool IICBusLock(void)
 {
-    return (bool)xSemaphoreTake((QueueHandle_t)IICBus.BusLock,pdMS_TO_TICKS(20));
+    return (bool)(OS_SemTake((OS_SemHandle_t)IICBus.BusLock, pdMS_TO_TICKS(20)) == OS_ERR_OK);
 }
 
 /**
@@ -295,5 +296,5 @@ bool IICBusLock(void)
  */
 bool IICBusUnLock(void)
 {
-    return (bool)xSemaphoreGive((QueueHandle_t)IICBus.BusLock);
+    return (bool)(OS_SemGive((OS_SemHandle_t)IICBus.BusLock) == OS_ERR_OK);
 }

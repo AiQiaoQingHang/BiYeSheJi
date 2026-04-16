@@ -1,8 +1,6 @@
 /* 官方库及驱动函数 */
 #include "Drv_PID.h"
 #include "stm32f4xx.h"
-/* FreeRTOS库函数 */
-
 /* 个人库函数 */
 #include "USER_Motor.h"
 #include "Periph_Init.h"

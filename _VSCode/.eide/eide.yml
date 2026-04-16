@@ -11,6 +11,7 @@ srcDirs:
   - ../Lib
   - ../Start
   - ../User
+  - ../OS
 virtualFolder:
   name: <virtual_root>
   files: []
@@ -40,6 +41,7 @@ targets:
         - ../APP
         - ../BSP
         - ../Driver
+        - ../OS
       libList: []
     excludeList:
       - <virtual_root>/User/icm42688_USER.c

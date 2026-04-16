@@ -1,8 +1,6 @@
 #ifndef NRF24L01_USER_H
 #define NRF24L01_USER_H
 #include "Drv_NRF24L01.h"
-#include "FreeRTOS.h"
-#include "task.h"
 
 /**
  * @brief NRF的回复的AckPlayLoad数据枚举

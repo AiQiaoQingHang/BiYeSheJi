@@ -4,9 +4,8 @@
 #include "Drv_icm42688.h"
 #include "Drv_MMC5983MA.h"
 #include <stdint.h>
-#include "FreeRTOS.h"
-#include "task.h"
-#include "semphr.h"
+#include "OS.h"
+
 
 // 顶层传感器结构体
 typedef struct
@@ -39,9 +38,9 @@ bool IICBusUnLock(void);                                          // IIC总线�
  *
  * @param pxHigherPriorityTaskWoken
  */
-static inline void USER_ICM_DMALock_GiveFromISR(BaseType_t *const pxHigherPriorityTaskWoken)
+static inline void USER_ICM_DMALock_GiveFromISR()
 {
-    xSemaphoreGiveFromISR(Sensor_Drv.ICM_DMA_Lock, pxHigherPriorityTaskWoken); // 给予信号量
+    OS_SemGiveFromISR(Sensor_Drv.ICM_DMA_Lock); // 给予信号量
 }
 
 #endif

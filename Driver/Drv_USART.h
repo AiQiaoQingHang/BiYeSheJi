@@ -2,11 +2,10 @@
 #define DRV_USART_H
 
 #include <stdint.h>
-#include "FreeRTOS.h"
-#include "semphr.h"
+#include "OS.h"
 /*
 ***********************************************************************************************************************************************
-* 简介：      
+* 简介：
 *         (1)此模块做了简单的线程保护，运行线程保护需要提供部分函数的宏定义
 *         (2)整体结构为一个多级FIFO形式，有几级FIFO由宏定义TX_BUFCNT、RX_BUFCNT决定，单级FIFO大小由宏定义TX_SINGLE_BUFSIZE、RX_SINGLE_BUFSIZE决定
 *         (3)务必确保单次的数据传输不会超过TX_SINGLE_BUFSIZE、RX_SINGLE_BUFSIZE否则接收会回环覆盖头部，发送会溢出修改其他内存
@@ -50,7 +49,7 @@
  * 锁的类型
  * 决定USART_Driver_t结构体Tx锁，Rx锁，Tx_DMA锁类型
  */
-#define Lock_TYPE SemaphoreHandle_t
+#define Lock_TYPE OS_SemHandle_t
 
 /*
  * 获取锁超时时间
@@ -63,68 +62,68 @@
  * LOCK_INIT用于初始化Tx锁和Rx锁，通常为互斥锁
  * LOCK_DMA_INIT用于初始化Tx_DMA锁，由于DMA锁需要在中断中返还，而中断不允许使用互斥锁，所以需要单独创建
  */
-#define LOCK_INIT(LockHandle)                 \
-    do                                        \
-    {                                         \
-        LockHandle = xSemaphoreCreateMutex(); \
-        LOCK_GIVE(LockHandle);                \
+#define LOCK_INIT(LockHandle)        \
+    do                               \
+    {                                \
+        OS_MutexCreate(&LockHandle); \
+        LOCK_GIVE(LockHandle);       \
     } while (0)
-#define LOCK_DMA_INIT(LockHandle)              \
-    do                                         \
-    {                                          \
-        LockHandle = xSemaphoreCreateBinary(); \
-        LOCK_GIVE(LockHandle);                 \
+#define LOCK_DMA_INIT(LockHandle)        \
+    do                                   \
+    {                                    \
+        OS_SemBinaryCreate(&LockHandle); \
+        LOCK_GIVE(LockHandle);           \
     } while (0)
 
 /*
  * 获取锁
  * 内部填充获取锁的函数
  */
-#define LOCK_TAKE(LockHandle, Timeout)                                    \
-    do                                                                    \
-    {                                                                     \
-        if (xSemaphoreTake(LockHandle, pdMS_TO_TICKS(Timeout)) != pdTRUE) \
-            return HAL_USART_LOCKTAKE_FAIL;                               \
+#define LOCK_TAKE(LockHandle, Timeout)                                   \
+    do                                                                   \
+    {                                                                    \
+        if (OS_SemTake(LockHandle, pdMS_TO_TICKS(Timeout)) != OS_ERR_OK) \
+            return HAL_USART_LOCKTAKE_FAIL;                              \
     } while (0)
 
 /*
  * 返还锁
  * 内部填充返还锁的函数
  */
-#define LOCK_GIVE(LockHandle)       \
-    do                              \
-    {                               \
-        xSemaphoreGive(LockHandle); \
+#define LOCK_GIVE(LockHandle)   \
+    do                          \
+    {                           \
+        OS_SemGive(LockHandle); \
     } while (0)
 
 /*
  * ISR系列的获取及返还锁
  * LOCK_GIVE_FROMISR被用在DMA锁的返还，LOCK_TAKE_FROMISR没有作用
  */
-#define LOCK_TAKE_FROMISR(LockHandle)            \
-    do                                           \
-    {                                            \
-        xSemaphoreTakeFromISR(LockHandle, NULL); \
-    } while (0)
-#define LOCK_GIVE_FROMISR(LockHandle)            \
-    do                                           \
-    {                                            \
-        xSemaphoreGiveFromISR(LockHandle, NULL); \
+// #define LOCK_TAKE_FROMISR(LockHandle)            \
+//     do                                           \
+//     {                                            \
+//         xSemaphoreTakeFromISR(LockHandle, NULL); \
+//     } while (0)
+#define LOCK_GIVE_FROMISR(LockHandle)  \
+    do                                 \
+    {                                  \
+        OS_SemGiveFromISR(LockHandle); \
     } while (0)
 
 /*
  * 进入及退出临界区
  * 部分变量会在中断中及任务中被修改，需暂时屏蔽中断
  */
-#define LOCK_ENTERCRI()       \
-    do                        \
-    {                         \
-        taskENTER_CRITICAL(); \
-    } while (0)
-#define LOCK_EXTICRI()       \
+#define LOCK_ENTERCRI()      \
     do                       \
     {                        \
-        taskEXIT_CRITICAL(); \
+        OS_ENTER_CRITICAL(); \
+    } while (0)
+#define LOCK_EXTICRI()      \
+    do                      \
+    {                       \
+        OS_EXIT_CRITICAL(); \
     } while (0)
 #else
 #define LOCK_INIT(LockHandle) (void *)0

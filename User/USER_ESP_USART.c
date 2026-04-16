@@ -1,9 +1,7 @@
 /* 官方库及驱动函数 */
 #include "stm32f4xx.h"
-/* FreeRTOS库函数 */
-#include "FreeRTOS.h"
-#include "semphr.h"
 /* 个人库函数 */
+#include "OS.h"
 #include "Drv_USART.h"
 #include "USER_ESP_USART.h"
 #include "Periph_Init.h"
@@ -41,7 +39,7 @@ void USER_ESP_USART_Init(void)
  */
 bool USER_Usart_DMASend(DMA_Stream_TypeDef *DMA_Use, uint32_t Addr, uint16_t DMA_Count)
 {
-    if (xSemaphoreTake(USART1_Handle.Tx_DMA_Lock, 10) == pdTRUE)
+    if (OS_SemTake(USART1_Handle.Tx_DMA_Lock, 10) == OS_ERR_OK)
     {
         DMA_Cmd(DMA_Use, DISABLE);
         DMA_Use->M0AR = (uint32_t)Addr;
