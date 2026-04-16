@@ -48,6 +48,7 @@ targets:
       - <virtual_root>/FreeRTOS
       - <virtual_root>/Lib
       - <virtual_root>/Start
+      - ../Driver/Drv_IICBus.c
     settings:
       debugger: cortex-debug
     toolchain: AC5
