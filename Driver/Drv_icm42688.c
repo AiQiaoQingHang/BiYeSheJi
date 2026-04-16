@@ -2,6 +2,7 @@
 #include <math.h>
 #include <string.h>
 #include "Drv_icm42688.h"
+#include "Drv_IICBus.h"
 
 /**
  * @brief ICM默认初始化
@@ -32,15 +33,15 @@ void icm42688_Default_Init(ICM42688_Driver_t *Driver)
 bool icm42688_W_Reg(ICM42688_Driver_t *Driver, uint8_t reg_adress, uint8_t Data)
 {
     /*发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), Generate_Start_Err);
     /*发送七位地址+写*/
-    ERR_CHECK((Driver->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
+    IIC_ERR_CHECK((Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
     // 发送寄存器地址
-    ERR_CHECK(Driver->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
     /*发送要写入的数据*/
-    ERR_CHECK(Driver->IIC_Send_Data(Data), Send_Data_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(Data), Send_Data_Err);
     /*发送停止位*/
-    ERR_CHECK(Driver->IIC_Generate_Stop(), Generate_Stop_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Stop(), Generate_Stop_Err);
     return true;
 }
 
@@ -57,23 +58,23 @@ bool icm42688_W_Reg(ICM42688_Driver_t *Driver, uint8_t reg_adress, uint8_t Data)
 bool icm42688_R_Regs(ICM42688_Driver_t *Driver, uint8_t reg_adress, uint8_t *Rece, uint8_t size)
 {
     /*发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), Generate_Start_Err);
     /*发送七位地址+写*/
-    ERR_CHECK((Driver->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
+    IIC_ERR_CHECK((Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
     /*发送寄存器地址*/
-    ERR_CHECK(Driver->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
     /*重复发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), RE_Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), RE_Generate_Start_Err);
     /*发送七位地址+读*/
-    ERR_CHECK(Driver->IIC_Send_Dev_Addr((uint8_t)((Driver->Dev_Addr << 1) | 0x01), false), RE_Send_Dev_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)((Driver->Dev_Addr << 1) | 0x01), false), RE_Send_Dev_Addr_Err);
     /*循环接收数据*/
     for (uint8_t i = 0; i < size - 1; i++) // 空出最后一字节
     {
-        ERR_CHECK(Driver->IIC_Rece_Data(&Rece[i], false), Rece_Data_Err);
+        IIC_ERR_CHECK(Driver->IICBus->IIC_Rece_Data(&Rece[i], false), Rece_Data_Err);
     }
-    ERR_CHECK(Driver->IIC_Rece_Data(&Rece[size - 1], true), Rece_Data_Err); // 最后一字节单独处理
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Rece_Data(&Rece[size - 1], true), Rece_Data_Err); // 最后一字节单独处理
     /*发送停止位*/
-    ERR_CHECK(Driver->IIC_Generate_Stop(), Generate_Stop_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Stop(), Generate_Stop_Err);
     return true;
 }
 
@@ -273,17 +274,17 @@ bool icm42688_UpAllData(ICM42688_Driver_t *Driver, bool Fil_EN)
 bool icm42688_DMA_UPData(ICM42688_Driver_t *Driver)
 {
     /*发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), Generate_Start_Err);
     /*发送七位地址+写*/
-    ERR_CHECK((Driver->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
+    IIC_ERR_CHECK((Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
     /*发送寄存器地址*/
-    ERR_CHECK(Driver->IIC_Send_Data(icm42688_TEMP_OUT_H), Send_Reg_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(icm42688_TEMP_OUT_H), Send_Reg_Addr_Err);
     /*重复发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), RE_Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), RE_Generate_Start_Err);
     /*发送七位地址+读*/
-    ERR_CHECK(Driver->IIC_Send_Dev_Addr((uint8_t)((Driver->Dev_Addr << 1) | 0x01), false), RE_Send_Dev_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)((Driver->Dev_Addr << 1) | 0x01), false), RE_Send_Dev_Addr_Err);
     /*启动DMA接收数据*/
-    Driver->DMA_Start();
+    Driver->IICBus->DMA_Start();
     return true;
 }
 
@@ -327,7 +328,7 @@ uint16_t icm42688_Cal(ICM42688_Driver_t *Driver, uint16_t num_samples, uint16_t 
  * @brief 解算欧拉角
  *
  * @param Driver 驱动结构体
- * @note 【东北天坐标系】【绕 X 轴 俯仰角Pitch】【绕 Y 轴 翻滚角Roll】【绕 Z 轴 偏航角Yaw】【机头为 Y 正方向】
+ * @note 【东北天右手坐标系】【绕 X 轴 俯仰角Pitch】【绕 Y 轴 翻滚角Roll】【绕 Z 轴 偏航角Yaw】【机头为 Y 正方向】
  */
 void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
 {
@@ -352,7 +353,7 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     float A_Roll = (-atan2f(Driver->ICM_Value.ax_g, sqrtf(Driver->ICM_Value.az_g * Driver->ICM_Value.az_g + Driver->ICM_Value.ay_g * Driver->ICM_Value.ay_g)) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
     /*互补滤波*/
     /* 标准差计算 */
-    float Cur_Magn = THREE_AXIS_VECTOR_SUM(Driver->ICM_Value.ax_g, Driver->ICM_Value.ay_g, Driver->ICM_Value.gz_dps); // 当前三轴矢量和平方
+    float Cur_Magn = THREE_AXIS_VECTOR_SUM(Driver->ICM_Value.ax_g, Driver->ICM_Value.ay_g, Driver->ICM_Value.az_g); // 当前三轴矢量和平方
     REMOVE_OLDEST_VALUE(Driver, Cur_Magn);                                                                            // 去除最旧值并更新索引
     float Window_Sum = 0.0f;
     for (uint8_t i = 0; i < VARIANCE_BUFFER_SIZE; i++)
@@ -390,6 +391,7 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
  */
 void icm42688_GetData(ICM42688_Driver_t *Driver, float *Pitch, float *Roll, float *Yaw)
 {
+
     *Pitch = Driver->ICM_Value.Pitch;
     *Roll = Driver->ICM_Value.Roll;
     *Yaw = Driver->ICM_Value.Yaw;

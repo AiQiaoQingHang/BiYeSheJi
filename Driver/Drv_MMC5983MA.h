@@ -4,47 +4,26 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "Drv_MMC5983MA_define.h"
-#include "Drv_icm42688.h"
+#include "Drv_IICBus.h"
 /* 位操作 */
-#define BIT_SET(Value, Bit_Mask)   ((Value) |= Bit_Mask)  // Bit置 1
+#define BIT_SET(Value, Bit_Mask) ((Value) |= Bit_Mask)    // Bit置 1
 #define BIT_RESET(Value, Bit_Mask) ((Value) &= ~Bit_Mask) // Bit置 0
 #define BIT_CHECK(Value, Bit_Mask) ((Value) & Bit_Mask)   // Bit检查
 /* 角弧转换 */
 #define DEG_TO_RAD (0.01745f)
-//#define RAD_TO_DEG (57.2958f) // 弧度转角度系数
-/* IIC错误检查 */
-#define ERR_CHECK(Driver_Command, IIC_Err)    \
-    do {                                      \
-        if (!(Driver_Command)) {              \
-            Driver->Err_Flag = (IIC_Err);     \
-            Driver->IIC_Generate_Stop();      \
-            if (Driver->Err_CallBack) {       \
-                Driver->Err_CallBack(Driver); \
-            }                                 \
-            return false;                     \
-        }                                     \
-    } while (0)
+// #define RAD_TO_DEG (57.2958f) // 弧度转角度系数
+
 /* 交换字节序 */
 #define BYTESWAP_16BIT(data) ((int16_t)((((data) & 0x00FF) << 8) | (((data) & 0xFF00) >> 8)))
 #define BYTESWAP_ARRAY_16BIT(Arr_Ptr_16Bit, Arr_Size_16Bit) \
-    do {                                                    \
+    do                                                      \
+    {                                                       \
         int16_t *Arr = (int16_t *)(Arr_Ptr_16Bit);          \
-        for (uint8_t i = 0; i < (Arr_Size_16Bit); i++) {    \
+        for (uint8_t i = 0; i < (Arr_Size_16Bit); i++)      \
+        {                                                   \
             (Arr)[i] = BYTESWAP_16BIT((Arr)[i]);            \
         }                                                   \
     } while (0)
-/* IIC错误枚举 */
-// typedef enum {
-//     None_Err,              // 没有错误
-//     Generate_Start_Err,    // 起始位产生错误
-//     RE_Generate_Start_Err, // 重复发送起始位错误
-//     Send_Dev_Addr_Err,     // 设备地址发送错误
-//     RE_Send_Dev_Addr_Err,  // 第二次寻址错误
-//     Send_Reg_Addr_Err,     // 寄存器地址发送错误
-//     Send_Data_Err,         // 发送数据错误
-//     Rece_Data_Err,         // 接收数据错误
-//     Generate_Stop_Err,     // 停止位产生错误
-// } IIC_Err_Flag;
 
 /* 输出数据 */
 typedef struct
@@ -55,9 +34,11 @@ typedef struct
 } MMC_Value_t;
 
 /* 原始数据 */
-typedef union __attribute__((packed)) {
+typedef union __attribute__((packed))
+{
     uint8_t Buf[8];
-    struct Pack {
+    struct Pack
+    {
         uint16_t Xout_17_10 : 8;
         uint16_t Xout_9_2 : 8;
         uint16_t Yout_17_10 : 8;
@@ -74,7 +55,7 @@ typedef union __attribute__((packed)) {
 /* 数据长度 */
 #define MMC_M_DATALEN_16BIT (6)
 #define MMC_M_DATALEN_18BIT (7)
-#define MMC_T_DATALEN       (1)
+#define MMC_T_DATALEN (1)
 /* 组合16位数据 */
 #define MMC_GET_X_16BIT(RawData) \
     ((uint16_t)((RawData).bits.Xout_17_10) << 8 | (uint16_t)((RawData).bits.Xout_9_2))
@@ -103,20 +84,13 @@ typedef union __attribute__((packed)) {
 /* 驱动实例 */
 struct MMC_Driver;
 typedef struct MMC_Driver MMC_Driver_t;
-struct MMC_Driver {
-    MMC_Value_t MMC_Value;                                  // MMC解析后数据
-    MMC_RawData_t MMC_RawData;                              // MMC原始数据
-    uint8_t Dev_Addr;                                       // IIC设备地址
-    IIC_Err_Flag Err_Flag;                                  // IIC错误标志位
-    uint8_t Err_Count;                                      // IIC错误计数
-    bool (*IIC_Generate_Start)(void);                       // 产生起始条件
-    bool (*IIC_Send_Dev_Addr)(uint8_t Addr, bool IS_Write); // 发送设备地址
-    bool (*IIC_Send_Data)(uint8_t Send_Data);               // 发送一字节数据
-    bool (*IIC_Rece_Data)(uint8_t *Rece_Buf, bool IS_NACK); // 接收一字节数据
-    bool (*IIC_Generate_Stop)(void);                        // 产生停止位
-    // void (*DMA_Start)(void);                                // 开启DMA
-    void (*Delay_ms)(uint32_t Ms);           // 毫秒延迟
-    void (*Err_CallBack)(MMC_Driver_t *Drv); // 错误回调函数
+struct MMC_Driver
+{
+    Drv_IICBus_t *IICBus;          // 总线绑定
+    MMC_Value_t MMC_Value;         // MMC解析后数据
+    MMC_RawData_t MMC_RawData;     // MMC原始数据
+    uint8_t Dev_Addr;              // IIC设备地址
+    void (*Delay_ms)(uint32_t Ms); // 毫秒延迟
 };
 /* 基础函数 */
 bool MMC_W_Reg(MMC_Driver_t *Driver, uint8_t reg_adress, uint8_t Data);                 // 写MMC5983MA寄存器

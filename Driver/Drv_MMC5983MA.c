@@ -3,6 +3,7 @@
 #include <math.h>
 #include "Drv_MMC5983MA.h"
 #include "Drv_MMC5983MA_define.h"
+#include "Drv_IICBus.h"
 
 /**
  * @brief 写MMC5983MA寄存器
@@ -16,15 +17,15 @@
 bool MMC_W_Reg(MMC_Driver_t *Driver, uint8_t reg_adress, uint8_t Data)
 {
     /*发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), Generate_Start_Err);
     /*发送七位地址+写*/
-    ERR_CHECK((Driver->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
+    IIC_ERR_CHECK((Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
     // 发送寄存器地址
-    ERR_CHECK(Driver->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
     /*发送要写入的数据*/
-    ERR_CHECK(Driver->IIC_Send_Data(Data), Send_Data_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(Data), Send_Data_Err);
     /*发送停止位*/
-    ERR_CHECK(Driver->IIC_Generate_Stop(), Generate_Stop_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Stop(), Generate_Stop_Err);
     return true;
 }
 /**
@@ -40,23 +41,23 @@ bool MMC_W_Reg(MMC_Driver_t *Driver, uint8_t reg_adress, uint8_t Data)
 bool MMC_R_Regs(MMC_Driver_t *Driver, uint8_t reg_adress, uint8_t *Rece, uint8_t size)
 {
     /*发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), Generate_Start_Err);
     /*发送七位地址+写*/
-    ERR_CHECK((Driver->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
+    IIC_ERR_CHECK((Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)(Driver->Dev_Addr << 1), true)), Send_Dev_Addr_Err); // 自动补零
     /*发送寄存器地址*/
-    ERR_CHECK(Driver->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Data(reg_adress), Send_Reg_Addr_Err);
     /*重复发送起始位*/
-    ERR_CHECK(Driver->IIC_Generate_Start(), RE_Generate_Start_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Start(), RE_Generate_Start_Err);
     /*发送七位地址+读*/
-    ERR_CHECK(Driver->IIC_Send_Dev_Addr((uint8_t)((Driver->Dev_Addr << 1) | 0x01), false), RE_Send_Dev_Addr_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Send_Dev_Addr((uint8_t)((Driver->Dev_Addr << 1) | 0x01), false), RE_Send_Dev_Addr_Err);
     /*循环接收数据*/
     for (uint8_t i = 0; i < size - 1; i++) // 空出最后一字节
     {
-        ERR_CHECK(Driver->IIC_Rece_Data(&Rece[i], false), Rece_Data_Err);
+        IIC_ERR_CHECK(Driver->IICBus->IIC_Rece_Data(&Rece[i], false), Rece_Data_Err);
     }
-    ERR_CHECK(Driver->IIC_Rece_Data(&Rece[size - 1], true), Rece_Data_Err); // 最后一字节单独处理
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Rece_Data(&Rece[size - 1], true), Rece_Data_Err); // 最后一字节单独处理
     /*发送停止位*/
-    ERR_CHECK(Driver->IIC_Generate_Stop(), Generate_Stop_Err);
+    IIC_ERR_CHECK(Driver->IICBus->IIC_Generate_Stop(), Generate_Stop_Err);
     return true;
 }
 /**
@@ -477,7 +478,7 @@ void MMC_Data_Proc(MMC_Driver_t *Driver, MMC_DataLen_Mode DataLen)
         Driver->MMC_Value.Y_mG = MMC_18BIT_TO_MG(Y_Data);
         Driver->MMC_Value.Z_mG = MMC_18BIT_TO_MG(Z_Data);
     }
-    float Yaw = atan2f(Driver->MMC_Value.Z_mG - Driver->MMC_Value.Z_Offset, Driver->MMC_Value.Y_mG - Driver->MMC_Value.Y_Offset) * RAD_TO_DEG;
+    float Yaw = atan2f(Driver->MMC_Value.Z_mG - Driver->MMC_Value.Z_Offset, Driver->MMC_Value.Y_mG - Driver->MMC_Value.Y_Offset) * 57.2958f;
     if (Yaw < 0) {
         Yaw += 360.0f;
     }

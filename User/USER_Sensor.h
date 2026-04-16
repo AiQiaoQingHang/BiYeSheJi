@@ -28,6 +28,8 @@ extern Sensor_Drive_t Sensor_Drv;
 void USER_Sensor_Init(void);                                      // 初始化传感器
 void USER_Sensor_DataUp(void);                                    // 传感器数据更新
 void USER_Sensor_DataProc(float *Pitch, float *Roll, float *Yaw); // 传感器数据处理
+bool IICBusLock(void);                                            // IIC总线上锁
+bool IICBusUnLock(void);                                          // IIC总线解锁
 /***************** 待添加功能 *****************/
 #define __icm_dma_timeout_err_proc() (void)0 // 六轴DMA超时错误处理
 /*******************************************/

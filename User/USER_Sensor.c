@@ -2,25 +2,26 @@
 #include "stm32f4xx.h"
 #include "Drv_icm42688.h"
 #include "Drv_MMC5983MA.h"
+#include "Drv_IICBus.h"
 #include <string.h>
 /* 个人库函数 */
 #include "USER_Sensor.h"
 #include "Periph_Init.h"
 #include "USER_Delay.h"
 
-static bool IIC_GenerateStart(void);                      // 发送起始位
-static bool IIC_SendAddr(uint8_t Addr, bool IS_Write);    // 发送设备地址
-static bool IIC_SendData(uint8_t Data_Buf);               // 发送【1字节】数据
-static bool IIC_ReceData(uint8_t *Buf, bool IS_NACK);     // 接收数据
-static bool IIC_GenerateStop(void);                       // 发送停止位
-static void ICM_IIC_Err_CallBack(ICM42688_Driver_t *Drv); // ICM 错误处理
-static void MMC_IIC_Err_CallBack(MMC_Driver_t *Drv);      // MMC 错误处理
-static void USER_ICM_DMA_Start(void);                     // 启动DMA
-static void USER_ICM_Delay_ms(uint32_t Time_ms);          // 毫秒延迟
+static bool IIC_GenerateStart(void);                   // 发送起始位
+static bool IIC_SendAddr(uint8_t Addr, bool IS_Write); // 发送设备地址
+static bool IIC_SendData(uint8_t Data_Buf);            // 发送【1字节】数据
+static bool IIC_ReceData(uint8_t *Buf, bool IS_NACK);  // 接收数据
+static bool IIC_GenerateStop(void);                    // 发送停止位
+static void IIC_Err_CallBack(Drv_IICBus_t *Drv);       // ICM 错误处理
+static void USER_ICM_DMA_Start(void);                  // 启动DMA
+static void USER_ICM_Delay_ms(uint32_t Time_ms);       // 毫秒延迟
 
-static MMC_Driver_t MMC_Drv = {0};
-static ICM42688_Driver_t ICM_Drv = {0};
-Sensor_Drive_t Sensor_Drv = {0}; // 顶层传感器
+static Drv_IICBus_t IICBus;
+static MMC_Driver_t MMC_Drv;
+static ICM42688_Driver_t ICM_Drv;
+Sensor_Drive_t Sensor_Drv; // 顶层传感器
 
 /**
  * @brief 初始化传感器
@@ -28,14 +29,23 @@ Sensor_Drive_t Sensor_Drv = {0}; // 顶层传感器
  */
 void USER_Sensor_Init(void)
 {
-    ICM_Drv.IIC_Generate_Start = IIC_GenerateStart;
-    ICM_Drv.IIC_Generate_Stop = IIC_GenerateStop;
-    ICM_Drv.IIC_Rece_Data = IIC_ReceData;
-    ICM_Drv.IIC_Send_Data = IIC_SendData;
-    ICM_Drv.IIC_Send_Dev_Addr = IIC_SendAddr;
+    /* 结构体赋 0 */
+    memset(&IICBus,0,sizeof(Drv_IICBus_t));
+    memset(&MMC_Drv,0,sizeof(MMC_Driver_t));
+    memset(&ICM_Drv,0,sizeof(ICM42688_Driver_t));
+    memset(&Sensor_Drv,0,sizeof(Sensor_Drive_t));
+    /* IIC总线填充 */
+    IICBus.IIC_Generate_Start = IIC_GenerateStart;
+    IICBus.IIC_Generate_Stop = IIC_GenerateStop;
+    IICBus.IIC_Rece_Data = IIC_ReceData;
+    IICBus.IIC_Send_Data = IIC_SendData;
+    IICBus.IIC_Send_Dev_Addr = IIC_SendAddr;
+    IICBus.Err_CallBack = IIC_Err_CallBack;
+    IICBus.DMA_Start = USER_ICM_DMA_Start;
+    IICBus.BusLock = (void*)xSemaphoreCreateMutex();
+    /* ICM设备参数填充 */
+    ICM_Drv.IICBus = &IICBus; // 绑定IIC总线
     ICM_Drv.Delay_ms = USER_ICM_Delay_ms;
-    ICM_Drv.Err_CallBack = ICM_IIC_Err_CallBack;
-    ICM_Drv.DMA_Start = USER_ICM_DMA_Start;
     ICM_Drv.ICM_Para.ACCEL_Alone_Fil = 0.8f;
     ICM_Drv.ICM_Para.Fil_Power = 0.5f;
     ICM_Drv.ICM_Para.GYRO_Alone_Fil = 0.8f;
@@ -48,20 +58,16 @@ void USER_Sensor_Init(void)
     ICM_Drv.ICM_Dyna_Para.Std_Dev_Max = 1.0f;
     ICM_Drv.ICM_Dyna_Para.Std_Dev_Min = 0.3f;
 #endif
-
-    MMC_Drv.IIC_Generate_Start = IIC_GenerateStart;
-    MMC_Drv.IIC_Generate_Stop = IIC_GenerateStop;
-    MMC_Drv.IIC_Rece_Data = IIC_ReceData;
-    MMC_Drv.IIC_Send_Data = IIC_SendData;
-    MMC_Drv.IIC_Send_Dev_Addr = IIC_SendAddr;
+    /* MMC设备参数填充 */
+    MMC_Drv.IICBus = &IICBus; // 绑定IIC总线
     MMC_Drv.Delay_ms = USER_ICM_Delay_ms;
-    MMC_Drv.Err_CallBack = MMC_IIC_Err_CallBack;
     MMC_Drv.Dev_Addr = MMC_Addr;
-
+    /* 顶层传感器填充*/
     Sensor_Drv.ICM = &ICM_Drv;
     Sensor_Drv.MMC = &MMC_Drv;
     ICM_DMA_Init(); // DMA地址需在一级传感器内地址有效才能确保绑定地址成功
     Sensor_Drv.ICM_DMA_Lock = xSemaphoreCreateBinary();
+    /* 传感器初始化 */
     icm42688_Default_Init(Sensor_Drv.ICM);
     MMC_DefaultInit_Continues(Sensor_Drv.MMC);
 }
@@ -243,11 +249,11 @@ static bool IIC_GenerateStop(void)
 }
 
 /**
- * @brief ICM_IIC错误回调函数
+ * @brief IIC错误回调函数
  *
  * @param Err 错误标志位
  */
-static void ICM_IIC_Err_CallBack(ICM42688_Driver_t *Drv)
+static void IIC_Err_CallBack(Drv_IICBus_t *Drv)
 {
     /* 配置为推挽输出，强制拉高总线 */
     GPIOB->BSRRL = (1 << 6) | (1 << 7);
@@ -271,29 +277,23 @@ static void ICM_IIC_Err_CallBack(ICM42688_Driver_t *Drv)
 }
 
 /**
- * @brief AK_IIC错误回调函数
- *
- * @param Err 错误标志位
+ * @brief IIC总线上锁
+ * 
+ * @return true 成功
+ * @return false 失败
  */
-static void MMC_IIC_Err_CallBack(MMC_Driver_t *Drv)
+bool IICBusLock(void)
 {
-    /* 配置为推挽输出，强制拉高总线 */
-    GPIOB->BSRRL = (1 << 6) | (1 << 7);
-    GPIOB->MODER &= ~((0x3 << 12) | (0x3 << 14)); // 清除PB6（bit12-13）和PB7（bit14-15）
-    GPIOB->MODER |= (0x1 << 12) | (0x1 << 14);    // PB6=通用输出（01），PB7=通用输出（01）
-    // 配置为推挽输出（OTYPER位6和7=0）
-    GPIOB->OTYPER &= ~((1 << 6) | (1 << 7)); // 清除两位，确保推挽
-    // 延迟（确保总线稳定拉高）
-    for (uint16_t i = 0; i < 500; i++)
-    {
-        __nop(); // 防止编译器优化
-    }
-    /* 恢复为复用开漏模式 */
-    // 清除PB6和PB7的MODER位，配置为复用功能模式（10）
-    GPIOB->MODER &= ~((0x3 << 12) | (0x3 << 14)); // 再次清除，避免残留
-    GPIOB->MODER |= ((0x2 << 12) | (0x2 << 14));  // PB6=复用（10），PB7=复用（10）
-    // 配置为开漏输出（OTYPER位6和7=1，符合IIC协议）
-    GPIOB->OTYPER |= (1 << 6) | (1 << 7); // 开漏输出
-    Drv->Err_Count++;
-    Drv->Err_Flag = None_Err;
+    return (bool)xSemaphoreTake((QueueHandle_t)IICBus.BusLock,pdMS_TO_TICKS(20));
+}
+
+/**
+ * @brief IIC总线解锁
+ * 
+ * @return true 成功
+ * @return false 失败
+ */
+bool IICBusUnLock(void)
+{
+    return (bool)xSemaphoreGive((QueueHandle_t)IICBus.BusLock);
 }

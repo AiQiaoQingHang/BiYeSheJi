@@ -1,10 +1,11 @@
-#ifndef icm42688_DRV_H
-#define icm42688_DRV_H
+#ifndef __DRV_ICM42688_H
+#define __DRV_ICM42688_H
 
 #include <stdint.h>
 #include <stdbool.h>
 #include "Drv_icm42688_define.h" //引用寄存器地址映射宏定义
 #include "Drv_icm42688_Config.h"
+#include "Drv_IICBus.h"
 
 #define ICM_TEMP_DATA_SIZE_8BIT 2                                                                             // 温度计数据大小【单位：字节】
 #define ICM_ACCEL_DATA_SIZE_8BIT 6                                                                            // 加速度计数据大小【单位：字节】
@@ -26,22 +27,6 @@
 
 #define RAD_TO_DEG 57.2958f // 弧度转角度系数
 #define ICM_DATA_BUF_SIZE 14
-
-/* 错误检查 */
-#define ERR_CHECK(Driver_Command, IIC_Err)    \
-    do                                        \
-    {                                         \
-        if (!(Driver_Command))                \
-        {                                     \
-            Driver->Err_Flag = (IIC_Err);     \
-            Driver->IIC_Generate_Stop();      \
-            if (Driver->Err_CallBack)         \
-            {                                 \
-                Driver->Err_CallBack(Driver); \
-            }                                 \
-            return false;                     \
-        }                                     \
-    } while (0)
 
 /* 交换字节序 */
 #define BYTESWAP_16BIT(data) ((int16_t)((((data) & 0x00FF) << 8) | (((data) & 0xFF00) >> 8)))
@@ -70,20 +55,6 @@
             ((ICM_Drv)->ICM_Dyna_Para.Oldest_Index + 1) % VARIANCE_BUFFER_SIZE;                \
     } while (0)
 #endif
-
-/* IIC错误枚举 */
-typedef enum
-{
-    None_Err,              // 没有错误
-    Generate_Start_Err,    // 起始位产生错误
-    RE_Generate_Start_Err, // 重复发送起始位错误
-    Send_Dev_Addr_Err,     // 设备地址发送错误
-    RE_Send_Dev_Addr_Err,  // 第二次寻址错误
-    Send_Reg_Addr_Err,     // 寄存器地址发送错误
-    Send_Data_Err,         // 发送数据错误
-    Rece_Data_Err,         // 接收数据错误
-    Generate_Stop_Err,     // 停止位产生错误
-} IIC_Err_Flag;
 
 /* 芯片数据结构体 */
 typedef struct
@@ -118,36 +89,20 @@ typedef struct
 } ICM42688_Dyna_Para_t;
 #endif
 
-// /* 四元数解算 */
-// typedef struct
-// {
-//     float Q1,Q2,Q3,Q4;  // 四元数
-//     float Kp,Ki;    // PI控制器
-//     float Err_Vx_Int,Err_Vy_Int,Err_Vz_Int; // PI控制器积分值
-// }Quaternion_t;
-
 struct ICM42688_Driver;
 typedef struct ICM42688_Driver ICM42688_Driver_t;
 /* 芯片控制结构体 */
 struct ICM42688_Driver
 {
+    Drv_IICBus_t* IICBus;
     ICM42688_Value_t ICM_Value;                       // ICM数据
     volatile uint8_t ICM_Data_Buf[ICM_DATA_BUF_SIZE]; // DMA数据缓存区
     ICM42688_Para_t ICM_Para;                         // ICM常规数据处理参数
 #if DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1
     ICM42688_Dyna_Para_t ICM_Dyna_Para; // ICM动态数据处理参数
 #endif
-    IIC_Err_Flag Err_Flag;                                  // 错误标志位
-    uint16_t Err_Count;                                     // 错误计数
     uint8_t Dev_Addr;                                       // 设备地址（原始地址）
-    bool (*IIC_Generate_Start)(void);                       // 产生起始条件
-    bool (*IIC_Send_Dev_Addr)(uint8_t Addr, bool IS_Write); // 发送设备地址
-    bool (*IIC_Send_Data)(uint8_t Send_Data);               // 发送一字节数据
-    bool (*IIC_Rece_Data)(uint8_t *Rece_Buf, bool IS_NACK); // 接收一字节数据
-    bool (*IIC_Generate_Stop)(void);                        // 产生停止位
-    void (*DMA_Start)(void);                                // DMA传输开始
     void (*Delay_ms)(uint32_t ms);                          // 毫秒延迟
-    void (*Err_CallBack)(ICM42688_Driver_t *Drv);           // 错误回调函数
 };
 
 /*----------------------------------------- I C M 4 2 6 8 8 --------------------------------------*/
