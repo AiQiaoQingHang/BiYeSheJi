@@ -352,7 +352,7 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     float A_Roll = (-atan2f(Driver->ICM_Value.ax_g, sqrtf(Driver->ICM_Value.az_g * Driver->ICM_Value.az_g + Driver->ICM_Value.ay_g * Driver->ICM_Value.ay_g)) * RAD_TO_DEG); // 加速度计翻滚角   Y       x/z     为保证正方向与芯片一样注意取反
     /*互补滤波*/
     /* 标准差计算 */
-    float Cur_Magn = THREE_AXIS_VECTOR_SUM(Driver->ICM_Value.ax_g, Driver->ICM_Value.ay_g, Driver->ICM_Value.gz_dps); // 当前三轴矢量和平方
+    float Cur_Magn = THREE_AXIS_VECTOR_SUM(Driver->ICM_Value.ax_g, Driver->ICM_Value.ay_g, Driver->ICM_Value.az_g); // 当前三轴矢量和平方
     REMOVE_OLDEST_VALUE(Driver, Cur_Magn);                                                                            // 去除最旧值并更新索引
     float Window_Sum = 0.0f;
     for (uint8_t i = 0; i < VARIANCE_BUFFER_SIZE; i++)

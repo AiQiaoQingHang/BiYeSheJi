@@ -48,6 +48,8 @@ targets:
       - <virtual_root>/FreeRTOS
       - <virtual_root>/Lib
       - <virtual_root>/Start
+    settings:
+      debugger: cortex-debug
     toolchain: AC5
     toolchainConfigMap:
       AC5:
