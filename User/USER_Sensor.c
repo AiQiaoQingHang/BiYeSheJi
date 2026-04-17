@@ -276,25 +276,3 @@ static void IIC_Err_CallBack(Drv_IICBus_t *Drv)
     Drv->Err_Count++;
     Drv->Err_Flag = None_Err;
 }
-
-/**
- * @brief IIC总线上锁
- * 
- * @return true 成功
- * @return false 失败
- */
-bool IICBusLock(void)
-{
-    return (bool)(OS_SemTake((OS_SemHandle_t)IICBus.BusLock, pdMS_TO_TICKS(20)) == OS_ERR_OK);
-}
-
-/**
- * @brief IIC总线解锁
- * 
- * @return true 成功
- * @return false 失败
- */
-bool IICBusUnLock(void)
-{
-    return (bool)(OS_SemGive((OS_SemHandle_t)IICBus.BusLock) == OS_ERR_OK);
-}
