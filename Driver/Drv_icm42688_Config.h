@@ -2,7 +2,7 @@
 #define DRV_ICM42688_CONFIG_H
 
 #define DYNAMIC_COMPLEMENTARY_FILTER_ENABLE 1 // 动态互补滤波开关
-#define VARIANCE_BUFFER_SIZE 7                // 滑动窗口大小（方差缓存区大小）
+#define VARIANCE_BUFFER_SIZE 5                // 滑动窗口大小（方差缓存区大小）
 
 /* 陀螺仪量程选择 */
 #define GYRO_SENSITIVITY_15_625DPS 2097.2f // 15.625°/s

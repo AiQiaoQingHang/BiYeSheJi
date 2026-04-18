@@ -2,7 +2,7 @@
 #include <math.h>
 #include <string.h>
 #include "Drv_icm42688.h"
-
+#include <stdio.h>
 /**
  * @brief ICM默认初始化
  *
@@ -378,6 +378,8 @@ void icm42688_Slove_Eular(ICM42688_Driver_t *Driver)
     Driver->ICM_Value.Pitch = (G_Pitch * (Driver->ICM_Para.Fil_Power) + (1 - (Driver->ICM_Para.Fil_Power)) * A_Pitch);
     Driver->ICM_Value.Roll = (G_Roll * (Driver->ICM_Para.Fil_Power) + (1 - (Driver->ICM_Para.Fil_Power)) * A_Roll);
     Driver->ICM_Value.Yaw = G_Yaw;
+    float Pitch_Raw = (G_Pitch * 0.8f + 0.2f * A_Pitch);
+    printf("%f, %f,%f\n",Driver->ICM_Value.Pitch,Driver->ICM_Para.Fil_Power,Pitch_Raw);
 }
 
 /**

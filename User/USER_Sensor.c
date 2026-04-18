@@ -37,16 +37,16 @@ void USER_Sensor_Init(void)
     ICM_Drv.Err_CallBack = ICM_IIC_Err_CallBack;
     ICM_Drv.DMA_Start = USER_ICM_DMA_Start;
     ICM_Drv.ICM_Para.ACCEL_Alone_Fil = 0.8f;
-    ICM_Drv.ICM_Para.Fil_Power = 0.5f;
+    ICM_Drv.ICM_Para.Fil_Power = 0.05f;
     ICM_Drv.ICM_Para.GYRO_Alone_Fil = 0.8f;
     ICM_Drv.ICM_Para.Ts = 0.005f;
     ICM_Drv.Dev_Addr = ICM_Addr;
 #if (DYNAMIC_COMPLEMENTARY_FILTER_ENABLE == 1)
     ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Max = 0.95f;
-    ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Min = 0.2f;
+    ICM_Drv.ICM_Dyna_Para.Dyna_Alpha_Min = 0.05f;
     ICM_Drv.ICM_Dyna_Para.Oldest_Index = 0;
-    ICM_Drv.ICM_Dyna_Para.Std_Dev_Max = 1.0f;
-    ICM_Drv.ICM_Dyna_Para.Std_Dev_Min = 0.3f;
+    ICM_Drv.ICM_Dyna_Para.Std_Dev_Max = 0.1f;
+    ICM_Drv.ICM_Dyna_Para.Std_Dev_Min = 0.01f;
 #endif
 
     MMC_Drv.IIC_Generate_Start = IIC_GenerateStart;
